@@ -3,6 +3,29 @@
 
   const $ = (id) => document.getElementById(id);
 
+  let currentLatest = null;
+  let currentHistoryCount = 0;
+
+  function trackEvent(name, data) {
+    if (!name || typeof window === "undefined") return;
+    if (window.umami && typeof window.umami.track === "function") {
+      try {
+        if (data && typeof data === "object" && Object.keys(data).length > 0) {
+          window.umami.track(name, data);
+        } else {
+          window.umami.track(name);
+        }
+      } catch (_) {
+        // Ignore analytics errors so user interactions are never blocked
+      }
+    }
+  }
+
+  function getDownloadEventName(format) {
+    const normalized = String(format || "apk").toLowerCase();
+    return normalized === "apks" ? "download_apks" : "download_apk";
+  }
+
   function formatBytes(bytes) {
     if (typeof bytes !== "number" || !Number.isFinite(bytes) || bytes <= 0) {
       return "—";
@@ -68,15 +91,97 @@
         if (!value) return;
 
         const originalLabel = btn.textContent;
+        let success = false;
         try {
           await copyText(value);
           btn.textContent = "已复制";
+          success = true;
         } catch (_) {
           btn.textContent = "复制失败";
         }
+        trackEvent("copy_sha256", {
+          target: String(targetId || "").replace(/-/g, "_"),
+          version: (currentLatest && currentLatest.version) || "",
+          success,
+        });
         setTimeout(() => {
           btn.textContent = originalLabel;
         }, 1500);
+      });
+    });
+  }
+
+  function bindDownloadTracking() {
+    const primaryBtn = $("download-btn");
+    if (primaryBtn) {
+      primaryBtn.addEventListener("click", () => {
+        if (!currentLatest || !currentLatest.downloadUrl) return;
+        const fmt = String(currentLatest.format || "apk").toLowerCase();
+        trackEvent(getDownloadEventName(fmt), {
+          version: currentLatest.version || "",
+          format: fmt,
+          section: "latest",
+          filename: currentLatest.filename || "",
+          is_inapp_browser: isInAppBrowser(),
+        });
+      });
+    }
+
+    const bundleBtn = $("bundle-download-btn");
+    if (bundleBtn) {
+      bundleBtn.addEventListener("click", () => {
+        const bundle = currentLatest && currentLatest.originalBundle;
+        if (!bundle || !bundle.downloadUrl) return;
+        const fmt = String(bundle.format || "apks").toLowerCase();
+        trackEvent(getDownloadEventName(fmt), {
+          version: (currentLatest && currentLatest.version) || "",
+          format: fmt,
+          section: "latest",
+          filename: bundle.filename || "",
+          is_inapp_browser: isInAppBrowser(),
+        });
+      });
+    }
+  }
+
+  function bindCollapsibleTracking() {
+    const bundleDetails = $("bundle-details");
+    if (bundleDetails) {
+      bundleDetails.addEventListener("toggle", () => {
+        if (!bundleDetails.open) return;
+        trackEvent("expand_section", {
+          section: "original_bundle",
+          version: (currentLatest && currentLatest.version) || "",
+        });
+      });
+    }
+
+    const historyDetails = $("history-details");
+    if (historyDetails) {
+      historyDetails.addEventListener("toggle", () => {
+        if (!historyDetails.open) return;
+        trackEvent("expand_section", {
+          section: "history",
+          count: currentHistoryCount,
+        });
+      });
+    }
+  }
+
+  function bindOutboundLinks() {
+    document.querySelectorAll("[data-track-link]").forEach((link) => {
+      link.addEventListener("click", () => {
+        const target = link.getAttribute("data-track-link") || "";
+        const position = link.getAttribute("data-track-position") || "";
+        const payload = {
+          target,
+          position,
+          url: link.href || link.getAttribute("href") || "",
+        };
+        if (target === "build_run_log" && currentLatest && currentLatest.version) {
+          payload.version = currentLatest.version;
+        }
+        trackEvent("outbound_click", payload);
       });
     });
   }
@@ -160,6 +265,7 @@
     if (!countEl || !bodyEl) return;
 
     const list = Array.isArray(history) ? history.filter((item) => item && item.version) : [];
+    currentHistoryCount = list.length;
     countEl.textContent = `${list.length} 个可用`;
 
     if (list.length === 0) {
@@ -210,6 +316,16 @@
         link.href = item.downloadUrl;
         link.setAttribute("download", item.filename || "");
         link.textContent = `下载 ${item.format || "APK"}`;
+        link.addEventListener("click", () => {
+          const fmt = String(item.format || "apk").toLowerCase();
+          trackEvent(getDownloadEventName(fmt), {
+            version: item.version || "",
+            format: fmt,
+            section: "history",
+            filename: item.filename || "",
+            is_inapp_browser: isInAppBrowser(),
+          });
+        });
         actions.appendChild(link);
       }
 
@@ -219,6 +335,16 @@
         bundleLink.href = item.originalBundle.downloadUrl;
         bundleLink.setAttribute("download", item.originalBundle.filename || "");
         bundleLink.textContent = `原签名 ${item.originalBundle.format || "APKS"}`;
+        bundleLink.addEventListener("click", () => {
+          const fmt = String(item.originalBundle.format || "apks").toLowerCase();
+          trackEvent(getDownloadEventName(fmt), {
+            version: item.version || "",
+            format: fmt,
+            section: "history",
+            filename: item.originalBundle.filename || "",
+            is_inapp_browser: isInAppBrowser(),
+          });
+        });
         actions.appendChild(bundleLink);
       }
 
@@ -231,6 +357,7 @@
   }
 
   function renderPending(data) {
+    currentLatest = null;
     $("loading-state").classList.add("hidden");
     $("ready-state").classList.add("hidden");
     $("pending-state").classList.remove("hidden");
@@ -251,6 +378,7 @@
 
   function renderReady(data) {
     const latest = data.latest;
+    currentLatest = latest;
     $("loading-state").classList.add("hidden");
     $("pending-state").classList.add("hidden");
     $("ready-state").classList.remove("hidden");
@@ -315,40 +443,66 @@
     $("error-message").textContent = message;
   }
 
-  function isInAppBrowser() {
+  function getInAppBrowserName() {
     const search = (window.location && window.location.search) || "";
     try {
       const params = new URLSearchParams(search);
       if (params.get("preview_inapp") === "1" || params.get("preview_inapp") === "true") {
-        return true;
+        return "preview";
       }
     } catch (_) {
-      if (search.includes("preview_inapp=1")) return true;
+      if (search.includes("preview_inapp=1")) return "preview";
     }
     const ua = (navigator && navigator.userAgent) || "";
-    return /MicroMessenger|QQ\/|Weibo|DingTalk|AlipayClient|Feishu|Lark/i.test(ua);
+    if (/MicroMessenger/i.test(ua)) return "wechat";
+    if (/QQ\//i.test(ua)) return "qq";
+    if (/Weibo/i.test(ua)) return "weibo";
+    if (/DingTalk/i.test(ua)) return "dingtalk";
+    if (/AlipayClient/i.test(ua)) return "alipay";
+    if (/Feishu|Lark/i.test(ua)) return "feishu";
+    return "";
+  }
+
+  function isInAppBrowser() {
+    return Boolean(getInAppBrowserName());
   }
 
   function setupInAppBanner() {
     const banner = $("inapp-banner");
     if (!banner) return;
-    if (!isInAppBrowser()) {
+    const browserName = getInAppBrowserName();
+    if (!browserName) {
       banner.classList.add("hidden");
       return;
     }
     banner.classList.remove("hidden");
+
+    const emitBannerShown = () => {
+      if (banner.dataset.trackedShown === "1") return;
+      if (window.umami && typeof window.umami.track === "function") {
+        banner.dataset.trackedShown = "1";
+        trackEvent("inapp_banner_shown", { browser: browserName });
+      }
+    };
+    emitBannerShown();
+    if (banner.dataset.trackedShown !== "1") {
+      window.addEventListener("load", emitBannerShown, { once: true });
+    }
 
     const copyUrlBtn = $("inapp-copy-url");
     if (copyUrlBtn) {
       copyUrlBtn.addEventListener("click", async () => {
         const original = copyUrlBtn.textContent;
         const pageUrl = (window.location && window.location.href) || "https://notionapk.flyooo.uk/";
+        let success = false;
         try {
           await copyText(pageUrl);
           copyUrlBtn.textContent = "已复制";
+          success = true;
         } catch (_) {
           copyUrlBtn.textContent = "复制失败";
         }
+        trackEvent("inapp_copy_url", { browser: browserName, success });
         setTimeout(() => {
           copyUrlBtn.textContent = original;
         }, 1500);
@@ -376,6 +530,7 @@
     let isModal = false;
     let hoverCloseTimer = null;
     let lastTriggerEl = null;
+    let hasTrackedHoverOpen = false;
 
     function canHoverPopover() {
       return Boolean(hoverMedia && hoverMedia.matches && window.innerWidth >= 600);
@@ -434,10 +589,17 @@
       if (isOpen && isPinned) {
         closePopover(false);
       } else {
+        const modal = !canHoverPopover();
         openPopover({
           pinned: true,
-          modal: !canHoverPopover(),
+          modal,
           triggerEl: trigger,
+        });
+        trackEvent("wechat_qr_open", {
+          account: "程序杂念",
+          position: "header",
+          trigger: "click",
+          mode: modal ? "modal" : "popover",
         });
       }
     });
@@ -450,6 +612,12 @@
           modal: true,
           triggerEl: footerTrigger,
         });
+        trackEvent("wechat_qr_open", {
+          account: "程序杂念",
+          position: "footer",
+          trigger: "click",
+          mode: "modal",
+        });
       });
     }
 
@@ -458,6 +626,15 @@
       clearHoverTimer();
       if (!isOpen) {
         openPopover({ pinned: false, modal: false });
+        if (!hasTrackedHoverOpen) {
+          hasTrackedHoverOpen = true;
+          trackEvent("wechat_qr_open", {
+            account: "程序杂念",
+            position: "header",
+            trigger: "hover",
+            mode: "popover",
+          });
+        }
       }
     });
 
@@ -507,12 +684,15 @@
         event.stopPropagation();
         const text = copyBtn.getAttribute("data-copy-text") || "程序杂念";
         const originalLabel = copyBtn.textContent;
+        let success = false;
         try {
           await copyText(text);
           copyBtn.textContent = "已复制";
+          success = true;
         } catch (_) {
           copyBtn.textContent = "复制失败";
         }
+        trackEvent("copy_wechat_account", { account: text, success });
         setTimeout(() => {
           copyBtn.textContent = originalLabel;
         }, 1500);
@@ -524,6 +704,9 @@
     setupInAppBanner();
     setupWechatPopover();
     bindCopyButtons();
+    bindDownloadTracking();
+    bindCollapsibleTracking();
+    bindOutboundLinks();
 
     try {
       const resp = await fetch("./latest.json", { cache: "no-cache" });
