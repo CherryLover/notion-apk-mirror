@@ -97,7 +97,7 @@ jobs:
 
       - name: Set up Java 17 for APKEditor and apksigner
         if: steps.check.outputs.needs_update == 'true'
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '17'
@@ -107,25 +107,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          APKEDITOR_URL=$(python3 -c '
-          import json, os, urllib.request
-          req = urllib.request.Request(
-              "https://api.github.com/repos/REAndroid/APKEditor/releases/latest",
-              headers={
-                  "Accept": "application/vnd.github+json",
-                  "Authorization": f"Bearer {os.environ[\"GH_TOKEN\"]}",
-                  "User-Agent": "notion-apk-mirror",
-              },
-          )
-          data = json.loads(urllib.request.urlopen(req, timeout=20).read().decode("utf-8"))
-          for asset in data.get("assets", []):
-              name = asset.get("name", "")
-              if name.startswith("APKEditor-") and name.endswith(".jar"):
-                  print(asset["browser_download_url"])
-                  break
-          else:
-              raise SystemExit("No APKEditor-*.jar asset found in latest release")
-          ')
+          APKEDITOR_URL=$(curl -fsSL \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            "https://api.github.com/repos/REAndroid/APKEditor/releases/latest" \
+            | jq -r '.assets[] | select(.name | startswith("APKEditor-") and endswith(".jar")) | .browser_download_url' \
+            | head -n 1)
+          if [ -z "${APKEDITOR_URL}" ]; then
+            echo "::error::No APKEditor-*.jar asset found in latest release."
+            exit 1
+          fi
           echo "Downloading APKEditor from ${APKEDITOR_URL}"
           curl -fSL -o ./APKEditor.jar "${APKEDITOR_URL}"
 
