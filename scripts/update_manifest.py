@@ -73,7 +73,8 @@ def main() -> int:
     version = meta["version"]
     filename = meta["filename"]
     r2_key = f"{r2_prefix}/{version}/{filename}"
-    download_url = f"{base_url}/{r2_key}"
+    sha_tag = str(meta.get("sha256", ""))[:8]
+    download_url = f"{base_url}/{r2_key}?v={sha_tag}" if sha_tag else f"{base_url}/{r2_key}"
 
     entry: dict[str, Any] = {
         "version": version,
@@ -96,6 +97,12 @@ def main() -> int:
     if isinstance(raw_bundle, dict) and raw_bundle.get("filename"):
         bundle_filename = str(raw_bundle["filename"])
         bundle_r2_key = f"{r2_prefix}/{version}/{bundle_filename}"
+        bundle_sha_tag = str(raw_bundle.get("sha256", ""))[:8]
+        bundle_dl_url = (
+            f"{base_url}/{bundle_r2_key}?v={bundle_sha_tag}"
+            if bundle_sha_tag
+            else f"{base_url}/{bundle_r2_key}"
+        )
         entry["originalBundle"] = {
             "filename": bundle_filename,
             "format": str(raw_bundle.get("format", "APKS")),
@@ -103,7 +110,7 @@ def main() -> int:
             "sha256": str(raw_bundle["sha256"]),
             "signerSha256": str(raw_bundle.get("signerSha256", "")),
             "r2Key": bundle_r2_key,
-            "downloadUrl": f"{base_url}/{bundle_r2_key}",
+            "downloadUrl": bundle_dl_url,
         }
 
     existing_history: list[dict[str, Any]] = []
