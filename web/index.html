@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Notion Android 官方原版镜像下载</title>
   <meta name="description" content="Notion Android（notion.id）Google Play 官方原版安装包国内下载镜像，自动合并单文件 APK 直接安装，同时提供官方原签名 .apks 分包与透明 SHA-256 校验。">
-  <meta name="theme-color" content="#fbfbfa">
+  <meta name="theme-color" content="#fbfbfa" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141413" media="(prefers-color-scheme: dark)">
   <link rel="canonical" href="https://notionapk.flyooo.uk/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://notionapk.flyooo.uk/">
@@ -48,12 +49,63 @@
           <p>Google Play 官方原包 · 每周自动同步</p>
         </div>
       </div>
-      <a class="icon-link" href="https://github.com/CherryLover/notion-apk-mirror" target="_blank" rel="noopener noreferrer" aria-label="GitHub 仓库">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
-          <path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.53 2.87 8.37 6.84 9.73.5.1.68-.22.68-.49 0-.24-.01-.88-.01-1.72-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.9 1.57 2.35 1.12 2.92.86.09-.67.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.08 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.31.1-2.73 0 0 .84-.28 2.75 1.05A9.38 9.38 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.42.2 2.47.1 2.73.64.72 1.03 1.64 1.03 2.76 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.6.69.49A10.27 10.27 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z"/>
-        </svg>
-        <span>GitHub</span>
-      </a>
+      <div class="header-actions">
+        <div class="wechat-entry" id="wechat-entry">
+          <button
+            type="button"
+            class="icon-link wechat-trigger"
+            id="wechat-trigger"
+            aria-haspopup="dialog"
+            aria-expanded="false"
+            aria-controls="wechat-popover"
+            aria-label="微信公众号 程序杂念"
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+              <path d="M8.691 2.188C3.891 2.188 0 5.476 0 9.53c0 2.212 1.17 4.203 3.002 5.55a.59.59 0 0 1 .213.665l-.39 1.48c-.019.07-.048.141-.048.213 0 .163.13.295.29.295a.326.326 0 0 0 .167-.054l1.903-1.114a.864.864 0 0 1 .717-.098 10.16 10.16 0 0 0 2.837.403c.276 0 .543-.027.811-.05-.857-2.578.157-4.972 1.932-6.446 1.703-1.415 3.882-1.98 5.853-1.838-.576-3.583-4.196-6.348-8.596-6.348zM5.785 5.991c.642 0 1.162.529 1.162 1.18a1.17 1.17 0 0 1-1.162 1.178A1.17 1.17 0 0 1 4.623 7.17c0-.651.52-1.18 1.162-1.18zm5.813 0c.642 0 1.162.529 1.162 1.18a1.17 1.17 0 0 1-1.162 1.178 1.17 1.17 0 0 1-1.162-1.178c0-.651.52-1.18 1.162-1.18zm5.34 2.867c-1.797-.052-3.746.512-5.28 1.786-1.72 1.428-2.687 3.72-1.78 6.22.942 2.453 3.666 4.229 6.884 4.229.826 0 1.622-.12 2.361-.336a.722.722 0 0 1 .598.082l1.584.926a.272.272 0 0 0 .14.047c.134 0 .24-.111.24-.247 0-.06-.023-.12-.038-.177l-.327-1.233a.582.582 0 0 1-.023-.156.49.49 0 0 1 .201-.398C23.024 18.48 24 16.82 24 14.98c0-3.21-2.931-5.837-6.656-6.088V8.89c-.135-.01-.27-.027-.407-.03zm-2.53 3.274c.535 0 .969.44.969.982a.976.976 0 0 1-.969.983.976.976 0 0 1-.969-.983c0-.542.434-.982.97-.982zm4.844 0c.535 0 .969.44.969.982a.976.976 0 0 1-.969.983.976.976 0 0 1-.969-.983c0-.542.434-.982.969-.982z"/>
+            </svg>
+            <span>公众号 · 程序杂念</span>
+          </button>
+
+          <div class="wechat-backdrop hidden" id="wechat-backdrop" aria-hidden="true"></div>
+          <div
+            class="wechat-popover hidden"
+            id="wechat-popover"
+            role="dialog"
+            aria-modal="false"
+            aria-label="微信公众号 程序杂念 二维码"
+          >
+            <button type="button" class="wechat-close" id="wechat-close" aria-label="关闭二维码弹层">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 6 6 18"/>
+                <path d="m6 6 12 12"/>
+              </svg>
+            </button>
+            <div class="wechat-qr-frame">
+              <img
+                class="wechat-qr-img"
+                src="./wechat-qr.jpg"
+                alt="微信公众号 程序杂念 二维码"
+                width="224"
+                height="240"
+                loading="lazy"
+                decoding="async"
+              >
+            </div>
+            <div class="wechat-popover-footer">
+              <button type="button" class="wechat-copy-btn" id="wechat-copy-btn" data-copy-text="程序杂念">
+                复制公众号名
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <a class="icon-link" href="https://github.com/CherryLover/notion-apk-mirror" target="_blank" rel="noopener noreferrer" aria-label="GitHub 仓库">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+            <path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.53 2.87 8.37 6.84 9.73.5.1.68-.22.68-.49 0-.24-.01-.88-.01-1.72-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.9 1.57 2.35 1.12 2.92.86.09-.67.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.08 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.31.1-2.73 0 0 .84-.28 2.75 1.05A9.38 9.38 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.42.2 2.47.1 2.73.64.72 1.03 1.64 1.03 2.76 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.6.69.49A10.27 10.27 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z"/>
+          </svg>
+          <span>GitHub</span>
+        </a>
+      </div>
     </header>
 
     <main class="main">
@@ -282,6 +334,8 @@
       </p>
       <div class="footer-links">
         <a href="https://github.com/CherryLover/notion-apk-mirror" target="_blank" rel="noopener noreferrer">开源仓库</a>
+        <span aria-hidden="true">·</span>
+        <button type="button" class="footer-link-btn" id="footer-wechat-trigger">公众号 · 程序杂念</button>
         <span aria-hidden="true">·</span>
         <a href="./latest.json" target="_blank" rel="noopener noreferrer">latest.json</a>
         <span aria-hidden="true">·</span>

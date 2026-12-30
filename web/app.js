@@ -38,8 +38,12 @@
 
   async function copyText(text) {
     if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(text);
-      return;
+      try {
+        await navigator.clipboard.writeText(text);
+        return;
+      } catch (_) {
+        // Fall back to execCommand when Clipboard API rejects (e.g. restricted WebView)
+      }
     }
     const area = document.createElement("textarea");
     area.value = text;
@@ -48,8 +52,11 @@
     area.style.left = "-9999px";
     document.body.appendChild(area);
     area.select();
-    document.execCommand("copy");
+    const ok = document.execCommand("copy");
     document.body.removeChild(area);
+    if (!ok) {
+      throw new Error("copy failed");
+    }
   }
 
   function bindCopyButtons() {
@@ -349,8 +356,173 @@
     }
   }
 
+  function setupWechatPopover() {
+    const entry = $("wechat-entry");
+    const trigger = $("wechat-trigger");
+    const footerTrigger = $("footer-wechat-trigger");
+    const popover = $("wechat-popover");
+    const backdrop = $("wechat-backdrop");
+    const closeBtn = $("wechat-close");
+    const copyBtn = $("wechat-copy-btn");
+
+    if (!entry || !trigger || !popover) return;
+
+    const hoverMedia = window.matchMedia
+      ? window.matchMedia("(hover: hover) and (pointer: fine)")
+      : null;
+
+    let isOpen = false;
+    let isPinned = false;
+    let isModal = false;
+    let hoverCloseTimer = null;
+    let lastTriggerEl = null;
+
+    function canHoverPopover() {
+      return Boolean(hoverMedia && hoverMedia.matches && window.innerWidth >= 600);
+    }
+
+    function clearHoverTimer() {
+      if (hoverCloseTimer) {
+        clearTimeout(hoverCloseTimer);
+        hoverCloseTimer = null;
+      }
+    }
+
+    function openPopover(options) {
+      const opts = options || {};
+      clearHoverTimer();
+      isOpen = true;
+      isPinned = Boolean(opts.pinned);
+      isModal = Boolean(opts.modal || !canHoverPopover());
+      if (opts.triggerEl) {
+        lastTriggerEl = opts.triggerEl;
+      }
+
+      popover.classList.remove("hidden");
+      popover.classList.toggle("is-modal", isModal);
+      popover.setAttribute("aria-modal", isModal ? "true" : "false");
+      trigger.setAttribute("aria-expanded", "true");
+
+      if (backdrop) {
+        backdrop.classList.toggle("hidden", !isModal);
+      }
+    }
+
+    function closePopover(restoreFocus) {
+      clearHoverTimer();
+      if (!isOpen) return;
+      isOpen = false;
+      isPinned = false;
+      isModal = false;
+
+      popover.classList.add("hidden");
+      popover.classList.remove("is-modal");
+      popover.setAttribute("aria-modal", "false");
+      trigger.setAttribute("aria-expanded", "false");
+
+      if (backdrop) {
+        backdrop.classList.add("hidden");
+      }
+
+      if (restoreFocus && lastTriggerEl && typeof lastTriggerEl.focus === "function") {
+        lastTriggerEl.focus();
+      }
+    }
+
+    trigger.addEventListener("click", (event) => {
+      event.stopPropagation();
+      if (isOpen && isPinned) {
+        closePopover(false);
+      } else {
+        openPopover({
+          pinned: true,
+          modal: !canHoverPopover(),
+          triggerEl: trigger,
+        });
+      }
+    });
+
+    if (footerTrigger) {
+      footerTrigger.addEventListener("click", (event) => {
+        event.stopPropagation();
+        openPopover({
+          pinned: true,
+          modal: true,
+          triggerEl: footerTrigger,
+        });
+      });
+    }
+
+    entry.addEventListener("mouseenter", () => {
+      if (!canHoverPopover() || isModal) return;
+      clearHoverTimer();
+      if (!isOpen) {
+        openPopover({ pinned: false, modal: false });
+      }
+    });
+
+    entry.addEventListener("mouseleave", () => {
+      if (!canHoverPopover() || isPinned || isModal) return;
+      clearHoverTimer();
+      hoverCloseTimer = setTimeout(() => {
+        closePopover(false);
+      }, 140);
+    });
+
+    if (closeBtn) {
+      closeBtn.addEventListener("click", (event) => {
+        event.stopPropagation();
+        closePopover(true);
+      });
+    }
+
+    if (backdrop) {
+      backdrop.addEventListener("click", () => {
+        closePopover(true);
+      });
+    }
+
+    document.addEventListener("click", (event) => {
+      if (!isOpen) return;
+      const target = event.target;
+      if (
+        popover.contains(target) ||
+        trigger.contains(target) ||
+        (footerTrigger && footerTrigger.contains(target))
+      ) {
+        return;
+      }
+      closePopover(false);
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && isOpen) {
+        event.preventDefault();
+        closePopover(true);
+      }
+    });
+
+    if (copyBtn) {
+      copyBtn.addEventListener("click", async (event) => {
+        event.stopPropagation();
+        const text = copyBtn.getAttribute("data-copy-text") || "程序杂念";
+        const originalLabel = copyBtn.textContent;
+        try {
+          await copyText(text);
+          copyBtn.textContent = "已复制";
+        } catch (_) {
+          copyBtn.textContent = "复制失败";
+        }
+        setTimeout(() => {
+          copyBtn.textContent = originalLabel;
+        }, 1500);
+      });
+    }
+  }
+
   async function init() {
     setupInAppBanner();
+    setupWechatPopover();
     bindCopyButtons();
 
     try {

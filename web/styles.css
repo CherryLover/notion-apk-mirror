@@ -2,6 +2,7 @@
   --bg: #fbfbfa;
   --surface: #ffffff;
   --surface-subtle: #f4f3f0;
+  --surface-hover: #ecebe7;
   --border: #e6e5e1;
   --border-strong: #d4d3ce;
   --text: #191919;
@@ -18,8 +19,34 @@
   --radius-md: 10px;
   --radius-sm: 6px;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 4px 16px rgba(0, 0, 0, 0.02);
+  --shadow-popover: 0 8px 28px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.06);
+  --backdrop: rgba(15, 15, 14, 0.45);
   --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Noto Sans SC", "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141413;
+    --surface: #1e1e1c;
+    --surface-subtle: #272724;
+    --surface-hover: #30302c;
+    --border: #32322e;
+    --border-strong: #464641;
+    --text: #f2f1ed;
+    --text-secondary: #b4b3ac;
+    --text-muted: #86857f;
+    --accent: #f2f1ed;
+    --accent-hover: #dcdbd5;
+    --accent-fg: #141413;
+    --ready-bg: #173324;
+    --ready-fg: #6fd39b;
+    --pending-bg: #362812;
+    --pending-fg: #f0b865;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 4px 16px rgba(0, 0, 0, 0.2);
+    --shadow-popover: 0 12px 36px rgba(0, 0, 0, 0.48), 0 1px 4px rgba(0, 0, 0, 0.3);
+    --backdrop: rgba(0, 0, 0, 0.65);
+  }
 }
 
 *,
@@ -195,8 +222,16 @@ a {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px 12px;
+  flex-wrap: wrap;
   margin-bottom: 18px;
+}
+
+.header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .brand {
@@ -235,6 +270,7 @@ a {
 }
 
 .icon-link {
+  appearance: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -242,17 +278,162 @@ a {
   border-radius: 8px;
   border: 1px solid var(--border);
   background: var(--surface);
+  font-family: inherit;
   font-size: 13px;
   font-weight: 500;
+  line-height: 1.25;
   color: var(--text-secondary);
+  cursor: pointer;
   transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
   flex-shrink: 0;
 }
 
-.icon-link:hover {
+.icon-link:hover,
+.icon-link[aria-expanded="true"] {
   border-color: var(--border-strong);
   color: var(--text);
   background: var(--surface-subtle);
+}
+
+.icon-link:focus-visible,
+.wechat-close:focus-visible,
+.wechat-copy-btn:focus-visible,
+.footer-link-btn:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* WeChat official account QR entry & popover */
+.wechat-entry {
+  position: relative;
+}
+
+.wechat-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: var(--backdrop);
+}
+
+.wechat-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 100;
+  width: 248px;
+  padding: 12px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-popover);
+}
+
+.wechat-popover::before {
+  content: "";
+  position: absolute;
+  top: -10px;
+  left: 0;
+  right: 0;
+  height: 10px;
+}
+
+.wechat-popover.is-modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  right: auto;
+  transform: translate(-50%, -50%);
+  width: min(272px, calc(100vw - 32px));
+  padding: 14px;
+}
+
+.wechat-popover.is-modal::before {
+  display: none;
+}
+
+.wechat-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #5c5b57;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.wechat-close:hover {
+  background: #f4f3f0;
+  color: #191919;
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+/* Keep pure white background and quiet zone in both light and dark mode */
+.wechat-qr-frame {
+  background: #ffffff;
+  border-radius: var(--radius-md);
+  padding: 6px;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.wechat-qr-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  -webkit-touch-callout: default;
+}
+
+.wechat-popover-footer {
+  margin-top: 10px;
+  display: flex;
+  justify-content: center;
+}
+
+.wechat-copy-btn {
+  appearance: none;
+  width: 100%;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.wechat-copy-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+  background: var(--surface-hover);
+}
+
+@media (max-width: 599px) {
+  .wechat-popover:not(.is-modal) {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    right: auto;
+    transform: translate(-50%, -50%);
+    width: min(272px, calc(100vw - 32px));
+    padding: 14px;
+  }
+
+  .wechat-popover:not(.is-modal)::before {
+    display: none;
+  }
 }
 
 /* Main cards */
@@ -462,7 +643,7 @@ a {
 
 .btn-secondary:hover {
   border-color: var(--border-strong);
-  background: #ecebe7;
+  background: var(--surface-hover);
 }
 
 .btn-inline {
@@ -854,13 +1035,24 @@ details[open] > .collapse-summary::after {
   justify-content: center;
 }
 
-.footer-links a {
+.footer-links a,
+.footer-link-btn {
   color: var(--text-secondary);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-.footer-links a:hover {
+.footer-link-btn {
+  appearance: none;
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.footer-links a:hover,
+.footer-link-btn:hover {
   color: var(--text);
 }
 
