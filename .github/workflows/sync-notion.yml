@@ -65,7 +65,7 @@ jobs:
           chmod +x ./apkeep
           ./apkeep --version
 
-      - name: Download official Notion package from Google Play
+      - name: Download official Notion split APKs from Google Play
         if: steps.check.outputs.needs_update == 'true'
         env:
           GOOGLE_EMAIL: ${{ secrets.GOOGLE_EMAIL }}
@@ -85,15 +85,123 @@ jobs:
             ./downloads
           ls -laR ./downloads
 
-      - name: Prepare release package and verify checksums
-        id: prepare
+      - name: Prepare and validate official original-signed bundle (.apks)
+        id: bundle
         if: steps.check.outputs.needs_update == 'true'
         run: |
           python3 scripts/prepare_release.py \
             --download-dir ./downloads \
             --output-dir ./release-out \
             --version "${{ steps.check.outputs.latest_version }}" \
-            --metadata-out ./release-out/metadata.json
+            --metadata-out ./release-out/bundle-metadata.json
+
+      - name: Set up Java 17 for APKEditor and apksigner
+        if: steps.check.outputs.needs_update == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Download REAndroid APKEditor (latest release)
+        if: steps.check.outputs.needs_update == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APKEDITOR_URL=$(python3 -c '
+          import json, os, urllib.request
+          req = urllib.request.Request(
+              "https://api.github.com/repos/REAndroid/APKEditor/releases/latest",
+              headers={
+                  "Accept": "application/vnd.github+json",
+                  "Authorization": f"Bearer {os.environ[\"GH_TOKEN\"]}",
+                  "User-Agent": "notion-apk-mirror",
+              },
+          )
+          data = json.loads(urllib.request.urlopen(req, timeout=20).read().decode("utf-8"))
+          for asset in data.get("assets", []):
+              name = asset.get("name", "")
+              if name.startswith("APKEditor-") and name.endswith(".jar"):
+                  print(asset["browser_download_url"])
+                  break
+          else:
+              raise SystemExit("No APKEditor-*.jar asset found in latest release")
+          ')
+          echo "Downloading APKEditor from ${APKEDITOR_URL}"
+          curl -fSL -o ./APKEditor.jar "${APKEDITOR_URL}"
+
+      - name: Merge splits into single APK, zipalign, and sign with fixed PKCS12 key
+        if: steps.check.outputs.needs_update == 'true'
+        env:
+          VERSION: ${{ steps.check.outputs.latest_version }}
+          BUNDLE_FILEPATH: ${{ steps.bundle.outputs.filepath }}
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          trap 'rm -f ./signing.p12 ./release-out/merged-unsigned.apk ./release-out/merged-aligned.apk' EXIT
+
+          if [ -z "${SIGNING_KEYSTORE_BASE64}" ] || [ -z "${SIGNING_KEY_ALIAS}" ] || [ -z "${SIGNING_STORE_PASSWORD}" ] || [ -z "${SIGNING_KEY_PASSWORD}" ]; then
+            echo "::error::Missing one or more SIGNING_* GitHub Secrets."
+            exit 1
+          fi
+
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "${SDK_ROOT}/build-tools" ]; then
+            echo "::error::Android SDK build-tools not found under ${SDK_ROOT}."
+            exit 1
+          fi
+          BUILD_TOOLS_VER="$(ls "${SDK_ROOT}/build-tools" | sort -V | tail -n 1)"
+          BUILD_TOOLS_DIR="${SDK_ROOT}/build-tools/${BUILD_TOOLS_VER}"
+          ZIPALIGN="${BUILD_TOOLS_DIR}/zipalign"
+          APKSIGNER="${BUILD_TOOLS_DIR}/apksigner"
+          echo "Using Android build-tools: ${BUILD_TOOLS_DIR}"
+
+          if [ ! -x "${ZIPALIGN}" ] || [ ! -x "${APKSIGNER}" ]; then
+            echo "::error::zipalign or apksigner not executable in ${BUILD_TOOLS_DIR}."
+            exit 1
+          fi
+
+          echo "Merging split APKs with APKEditor..."
+          java -jar ./APKEditor.jar m \
+            -i "${BUNDLE_FILEPATH}" \
+            -o ./release-out/merged-unsigned.apk
+
+          if "${ZIPALIGN}" --help 2>&1 | grep -qE '(^|[[:space:]])-P([[:space:]]|$)'; then
+            echo "Running zipalign with 16KB page alignment (-P 16 -f 4)..."
+            "${ZIPALIGN}" -P 16 -f 4 ./release-out/merged-unsigned.apk ./release-out/merged-aligned.apk
+          else
+            echo "Running zipalign with 4KB page alignment (-p -f 4)..."
+            "${ZIPALIGN}" -p -f 4 ./release-out/merged-unsigned.apk ./release-out/merged-aligned.apk
+          fi
+
+          printf '%s' "${SIGNING_KEYSTORE_BASE64}" | base64 --decode > ./signing.p12
+          chmod 600 ./signing.p12
+
+          OUT_APK="release-out/Notion-${VERSION}.apk"
+          "${APKSIGNER}" sign \
+            --ks ./signing.p12 \
+            --ks-type PKCS12 \
+            --ks-key-alias "${SIGNING_KEY_ALIAS}" \
+            --ks-pass env:SIGNING_STORE_PASSWORD \
+            --key-pass env:SIGNING_KEY_PASSWORD \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "${OUT_APK}" \
+            ./release-out/merged-aligned.apk
+
+          "${APKSIGNER}" verify --print-certs "${OUT_APK}"
+
+      - name: Verify merged APK integrity and generate combined metadata
+        id: verify
+        if: steps.check.outputs.needs_update == 'true'
+        run: |
+          python3 scripts/verify_merged_apk.py \
+            --apk "release-out/Notion-${{ steps.check.outputs.latest_version }}.apk" \
+            --bundle-metadata ./release-out/bundle-metadata.json \
+            --out ./release-out/metadata.json
 
       - name: Update local manifest (keep latest 3 versions)
         if: steps.check.outputs.needs_update == 'true'
@@ -104,6 +212,7 @@ jobs:
             --public-base-url "${PUBLIC_BASE_URL}" \
             --r2-prefix "${R2_PREFIX}" \
             --min-android "${{ steps.check.outputs.min_android }}" \
+            --build-run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
             --keep 3 \
             --pruned-keys-out ./release-out/pruned_keys.txt
 
@@ -113,30 +222,31 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Upload package and manifest to Cloudflare R2
+      - name: Upload merged APK, original APKS bundle, and manifest to Cloudflare R2
         if: steps.check.outputs.needs_update == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           VERSION: ${{ steps.check.outputs.latest_version }}
-          FILENAME: ${{ steps.prepare.outputs.filename }}
-          FILEPATH: ${{ steps.prepare.outputs.filepath }}
-          PKG_FORMAT: ${{ steps.prepare.outputs.format }}
+          APK_FILENAME: ${{ steps.verify.outputs.apk_filename }}
+          APK_FILEPATH: ${{ steps.verify.outputs.apk_filepath }}
+          BUNDLE_FILENAME: ${{ steps.verify.outputs.bundle_filename }}
+          BUNDLE_FILEPATH: ${{ steps.verify.outputs.bundle_filepath }}
         run: |
           if [ -z "${CLOUDFLARE_API_TOKEN}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID}" ]; then
             echo "::error::Missing CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID GitHub Secret."
             exit 1
           fi
 
-          CONTENT_TYPE="application/octet-stream"
-          if [ "${PKG_FORMAT}" = "APK" ]; then
-            CONTENT_TYPE="application/vnd.android.package-archive"
-          fi
+          npx --yes wrangler@4 r2 object put "${R2_BUCKET}/${R2_PREFIX}/${VERSION}/${APK_FILENAME}" \
+            --file "${APK_FILEPATH}" \
+            --content-type "application/vnd.android.package-archive" \
+            --cache-control "public, max-age=31536000, immutable" \
+            --remote
 
-          R2_KEY="${R2_PREFIX}/${VERSION}/${FILENAME}"
-          npx --yes wrangler@4 r2 object put "${R2_BUCKET}/${R2_KEY}" \
-            --file "${FILEPATH}" \
-            --content-type "${CONTENT_TYPE}" \
+          npx --yes wrangler@4 r2 object put "${R2_BUCKET}/${R2_PREFIX}/${VERSION}/${BUNDLE_FILENAME}" \
+            --file "${BUNDLE_FILEPATH}" \
+            --content-type "application/zip" \
             --cache-control "public, max-age=31536000, immutable" \
             --remote
 

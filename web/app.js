@@ -64,38 +64,12 @@
         try {
           await copyText(value);
           btn.textContent = "已复制";
-          setTimeout(() => {
-            btn.textContent = originalLabel;
-          }, 1500);
         } catch (_) {
           btn.textContent = "复制失败";
-          setTimeout(() => {
-            btn.textContent = originalLabel;
-          }, 1500);
         }
-      });
-    });
-  }
-
-  function activateGuideTab(tabName) {
-    document.querySelectorAll(".tab-btn").forEach((btn) => {
-      const isActive = btn.getAttribute("data-tab") === tabName;
-      btn.classList.toggle("active", isActive);
-      btn.setAttribute("aria-selected", isActive ? "true" : "false");
-    });
-    const apkPanel = $("guide-apk");
-    const apksPanel = $("guide-apks");
-    if (apkPanel && apksPanel) {
-      apkPanel.classList.toggle("hidden", tabName !== "apk");
-      apksPanel.classList.toggle("hidden", tabName !== "apks");
-    }
-  }
-
-  function bindGuideTabs() {
-    document.querySelectorAll(".tab-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const tab = btn.getAttribute("data-tab") || "apk";
-        activateGuideTab(tab);
+        setTimeout(() => {
+          btn.textContent = originalLabel;
+        }, 1500);
       });
     });
   }
@@ -113,6 +87,64 @@
       el.dataset.rawValue = "";
       if (btn) btn.disabled = true;
     }
+  }
+
+  function renderSplitsList(splits) {
+    const block = $("splits-block");
+    const listEl = $("splits-list");
+    const countEl = $("splits-count");
+    if (!block || !listEl || !countEl) return;
+
+    const items = Array.isArray(splits) ? splits : [];
+    if (items.length === 0) {
+      block.classList.add("hidden");
+      return;
+    }
+
+    countEl.textContent = String(items.length);
+    listEl.innerHTML = "";
+    items.forEach((item) => {
+      const li = document.createElement("li");
+      if (typeof item === "string") {
+        li.textContent = item;
+      } else if (item && typeof item === "object") {
+        const parts = [item.name || "unknown.apk"];
+        if (typeof item.sizeBytes === "number" && item.sizeBytes > 0) {
+          parts.push(formatBytes(item.sizeBytes));
+        }
+        if (Array.isArray(item.abis) && item.abis.length > 0) {
+          parts.push(item.abis.join(", "));
+        }
+        li.textContent = parts.join(" · ");
+      }
+      listEl.appendChild(li);
+    });
+    block.classList.remove("hidden");
+  }
+
+  function renderOriginalBundle(latest) {
+    const card = $("bundle-card");
+    if (!card) return;
+
+    const bundle = latest && latest.originalBundle;
+    if (!bundle || !bundle.downloadUrl) {
+      card.classList.add("hidden");
+      return;
+    }
+
+    $("bundle-filename").textContent = bundle.filename || "Notion.apks";
+    $("bundle-size").textContent = `${bundle.format || "APKS"} · ${formatBytes(bundle.sizeBytes)}`;
+    $("bundle-summary-meta").textContent = `未重签 · ${formatBytes(bundle.sizeBytes)} · 支持 Google 一键登录`;
+
+    const dlBtn = $("bundle-download-btn");
+    dlBtn.href = bundle.downloadUrl;
+    if (bundle.filename) {
+      dlBtn.setAttribute("download", bundle.filename);
+    }
+
+    setHashField("bundle-sha256", bundle.sha256 || "", "暂无校验值");
+    renderSplitsList(latest.splits || []);
+    card.classList.remove("hidden");
   }
 
   function renderHistory(history, latestVersion) {
@@ -145,13 +177,6 @@
       verSpan.textContent = `v${item.version}`;
       title.appendChild(verSpan);
 
-      if (item.format) {
-        const fmtBadge = document.createElement("span");
-        fmtBadge.className = "badge badge-format";
-        fmtBadge.textContent = item.format;
-        title.appendChild(fmtBadge);
-      }
-
       if (latestVersion && item.version === latestVersion) {
         const curBadge = document.createElement("span");
         curBadge.className = "badge badge-ready";
@@ -169,15 +194,28 @@
       main.appendChild(meta);
       li.appendChild(main);
 
+      const actions = document.createElement("div");
+      actions.className = "history-actions";
+
       if (item.downloadUrl) {
         const link = document.createElement("a");
-        link.className = "history-dl";
+        link.className = "history-dl history-dl-primary";
         link.href = item.downloadUrl;
         link.setAttribute("download", item.filename || "");
-        link.textContent = "下载";
-        li.appendChild(link);
+        link.textContent = `下载 ${item.format || "APK"}`;
+        actions.appendChild(link);
       }
 
+      if (item.originalBundle && item.originalBundle.downloadUrl) {
+        const bundleLink = document.createElement("a");
+        bundleLink.className = "history-dl";
+        bundleLink.href = item.originalBundle.downloadUrl;
+        bundleLink.setAttribute("download", item.originalBundle.filename || "");
+        bundleLink.textContent = `原签名 ${item.originalBundle.format || "APKS"}`;
+        actions.appendChild(bundleLink);
+      }
+
+      li.appendChild(actions);
       ul.appendChild(li);
     });
 
@@ -198,6 +236,9 @@
 
     setHashField("file-sha256", "", "首次同步完成后自动生成");
     setHashField("signer-sha256", "", "首次同步完成后自动提取");
+    $("original-signer-row").classList.add("hidden");
+    $("bundle-card").classList.add("hidden");
+    $("build-run-link").classList.add("hidden");
     renderHistory(data.history || [], "");
   }
 
@@ -208,7 +249,9 @@
     $("ready-state").classList.remove("hidden");
 
     const format = (latest.format || "APK").toUpperCase();
-    $("release-format").textContent = format;
+    const abis = Array.isArray(latest.abis) && latest.abis.length > 0 ? latest.abis.join("/") : "arm64-v8a";
+    $("release-badge").textContent = format === "APK" ? "推荐 · 单文件 APK 直接安装" : `官方原包 · ${format}`;
+    $("release-arch").textContent = `${abis} · 含中文`;
     $("release-version").textContent = `v${latest.version}`;
     $("release-package").textContent = data.packageId || "notion.id";
     $("release-date").textContent = formatDate(latest.syncedAt || data.updatedAt);
@@ -228,41 +271,32 @@
     if (latest.filename) {
       dlBtn.setAttribute("download", latest.filename);
     }
-    $("download-btn-label").textContent = `下载 ${format}（${formatBytes(latest.sizeBytes)}）`;
+    $("download-btn-label").textContent =
+      format === "APK"
+        ? `下载单文件 APK（${formatBytes(latest.sizeBytes)}）`
+        : `下载 ${format}（${formatBytes(latest.sizeBytes)}）`;
 
-    const isSplit = format === "APKS" || format === "XAPK";
-    $("split-hint").classList.toggle("hidden", !isSplit);
-    activateGuideTab(isSplit ? "apks" : "apk");
-
-    const splits = Array.isArray(latest.splits) ? latest.splits : [];
-    const splitsDetails = $("splits-details");
-    if (splits.length > 0) {
-      $("splits-count").textContent = String(splits.length);
-      const listEl = $("splits-list");
-      listEl.innerHTML = "";
-      splits.forEach((item) => {
-        const li = document.createElement("li");
-        if (typeof item === "string") {
-          li.textContent = item;
-        } else if (item && typeof item === "object") {
-          const parts = [item.name || "unknown.apk"];
-          if (typeof item.sizeBytes === "number" && item.sizeBytes > 0) {
-            parts.push(formatBytes(item.sizeBytes));
-          }
-          if (Array.isArray(item.abis) && item.abis.length > 0) {
-            parts.push(item.abis.join(", "));
-          }
-          li.textContent = parts.join(" · ");
-        }
-        listEl.appendChild(li);
-      });
-      splitsDetails.classList.remove("hidden");
+    const buildRunLink = $("build-run-link");
+    if (latest.buildRunUrl) {
+      buildRunLink.href = latest.buildRunUrl;
+      buildRunLink.classList.remove("hidden");
     } else {
-      splitsDetails.classList.add("hidden");
+      buildRunLink.classList.add("hidden");
     }
 
     setHashField("file-sha256", latest.sha256 || "", "暂无校验值");
     setHashField("signer-sha256", latest.signerSha256 || "", "未能提取签名指纹");
+
+    const origSigner = latest.originalSignerSha256 || (latest.originalBundle && latest.originalBundle.signerSha256) || "";
+    const origRow = $("original-signer-row");
+    if (origSigner) {
+      setHashField("original-signer-sha256", origSigner, "—");
+      origRow.classList.remove("hidden");
+    } else {
+      origRow.classList.add("hidden");
+    }
+
+    renderOriginalBundle(latest);
     renderHistory(data.history || [], latest.version);
   }
 
@@ -318,7 +352,6 @@
   async function init() {
     setupInAppBanner();
     bindCopyButtons();
-    bindGuideTabs();
 
     try {
       const resp = await fetch("./latest.json", { cache: "no-cache" });

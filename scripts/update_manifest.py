@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Update web/latest.json with a newly synced release and prune history to N versions."""
+"""Update web/latest.json with a newly synced release (merged APK + original APKS) and prune history to N versions."""
 
 from __future__ import annotations
 
@@ -10,12 +10,25 @@ from pathlib import Path
 from typing import Any
 
 
+def collect_entry_keys(item: dict[str, Any]) -> list[str]:
+    keys: list[str] = []
+    primary_key = item.get("r2Key")
+    if isinstance(primary_key, str) and primary_key:
+        keys.append(primary_key)
+    bundle = item.get("originalBundle")
+    if isinstance(bundle, dict):
+        bundle_key = bundle.get("r2Key")
+        if isinstance(bundle_key, str) and bundle_key:
+            keys.append(bundle_key)
+    return keys
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Update latest.json manifest and output pruned R2 object keys."
     )
     parser.add_argument("--manifest", default="web/latest.json", help="Path to latest.json")
-    parser.add_argument("--metadata", required=True, help="Path to prepare_release metadata JSON")
+    parser.add_argument("--metadata", required=True, help="Path to release metadata JSON")
     parser.add_argument(
         "--public-base-url",
         default="https://s3-store.flyooo.uk",
@@ -27,6 +40,7 @@ def main() -> int:
         help="R2 key prefix for release files",
     )
     parser.add_argument("--min-android", default="", help="Minimum Android version")
+    parser.add_argument("--build-run-url", default="", help="GitHub Actions run URL")
     parser.add_argument("--keep", type=int, default=3, help="Number of versions to keep")
     parser.add_argument(
         "--pruned-keys-out",
@@ -61,13 +75,15 @@ def main() -> int:
     r2_key = f"{r2_prefix}/{version}/{filename}"
     download_url = f"{base_url}/{r2_key}"
 
-    entry = {
+    entry: dict[str, Any] = {
         "version": version,
         "filename": filename,
         "format": meta["format"],
         "sizeBytes": int(meta["sizeBytes"]),
         "sha256": meta["sha256"],
         "signerSha256": meta.get("signerSha256", ""),
+        "originalSignerSha256": meta.get("originalSignerSha256", ""),
+        "buildRunUrl": args.build_run_url,
         "r2Key": r2_key,
         "downloadUrl": download_url,
         "syncedAt": now_iso,
@@ -76,19 +92,30 @@ def main() -> int:
         "splits": meta.get("splits", []),
     }
 
+    raw_bundle = meta.get("originalBundle")
+    if isinstance(raw_bundle, dict) and raw_bundle.get("filename"):
+        bundle_filename = str(raw_bundle["filename"])
+        bundle_r2_key = f"{r2_prefix}/{version}/{bundle_filename}"
+        entry["originalBundle"] = {
+            "filename": bundle_filename,
+            "format": str(raw_bundle.get("format", "APKS")),
+            "sizeBytes": int(raw_bundle["sizeBytes"]),
+            "sha256": str(raw_bundle["sha256"]),
+            "signerSha256": str(raw_bundle.get("signerSha256", "")),
+            "r2Key": bundle_r2_key,
+            "downloadUrl": f"{base_url}/{bundle_r2_key}",
+        }
+
     existing_history: list[dict[str, Any]] = []
     if isinstance(manifest.get("history"), list):
         existing_history = [item for item in manifest["history"] if isinstance(item, dict)]
 
-    # Deduplicate by version: keep new entry at the top; if an older entry had the same
-    # version with a different r2Key, mark the old key for cleanup.
-    pruned_keys: list[str] = []
+    # Deduplicate by version and collect any replaced keys
+    replaced_items: list[dict[str, Any]] = []
     filtered_history: list[dict[str, Any]] = []
     for item in existing_history:
         if item.get("version") == version:
-            old_key = item.get("r2Key")
-            if old_key and old_key != r2_key:
-                pruned_keys.append(str(old_key))
+            replaced_items.append(item)
             continue
         filtered_history.append(item)
 
@@ -96,11 +123,17 @@ def main() -> int:
     kept_history = new_history[: max(1, args.keep)]
     dropped = new_history[max(1, args.keep) :]
 
-    kept_keys = {item.get("r2Key") for item in kept_history}
-    for item in dropped:
-        old_key = item.get("r2Key")
-        if old_key and old_key not in kept_keys:
-            pruned_keys.append(str(old_key))
+    kept_keys: set[str] = set()
+    for item in kept_history:
+        kept_keys.update(collect_entry_keys(item))
+
+    pruned_keys: list[str] = []
+    seen_pruned: set[str] = set()
+    for item in [*replaced_items, *dropped]:
+        for old_key in collect_entry_keys(item):
+            if old_key not in kept_keys and old_key not in seen_pruned:
+                pruned_keys.append(old_key)
+                seen_pruned.add(old_key)
 
     manifest["status"] = "ready"
     manifest["packageId"] = manifest.get("packageId", "notion.id")
@@ -129,6 +162,7 @@ def main() -> int:
             {
                 "updated_version": version,
                 "r2_key": r2_key,
+                "bundle_r2_key": entry.get("originalBundle", {}).get("r2Key", ""),
                 "kept_versions": [item["version"] for item in kept_history],
                 "pruned_keys": pruned_keys,
             },
