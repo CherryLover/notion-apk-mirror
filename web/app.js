@@ -274,7 +274,49 @@
     $("error-message").textContent = message;
   }
 
+  function isInAppBrowser() {
+    const search = (window.location && window.location.search) || "";
+    try {
+      const params = new URLSearchParams(search);
+      if (params.get("preview_inapp") === "1" || params.get("preview_inapp") === "true") {
+        return true;
+      }
+    } catch (_) {
+      if (search.includes("preview_inapp=1")) return true;
+    }
+    const ua = (navigator && navigator.userAgent) || "";
+    return /MicroMessenger|QQ\/|Weibo|DingTalk|AlipayClient|Feishu|Lark/i.test(ua);
+  }
+
+  function setupInAppBanner() {
+    const banner = $("inapp-banner");
+    if (!banner) return;
+    if (!isInAppBrowser()) {
+      banner.classList.add("hidden");
+      return;
+    }
+    banner.classList.remove("hidden");
+
+    const copyUrlBtn = $("inapp-copy-url");
+    if (copyUrlBtn) {
+      copyUrlBtn.addEventListener("click", async () => {
+        const original = copyUrlBtn.textContent;
+        const pageUrl = (window.location && window.location.href) || "https://notionapk.flyooo.uk/";
+        try {
+          await copyText(pageUrl);
+          copyUrlBtn.textContent = "已复制";
+        } catch (_) {
+          copyUrlBtn.textContent = "复制失败";
+        }
+        setTimeout(() => {
+          copyUrlBtn.textContent = original;
+        }, 1500);
+      });
+    }
+  }
+
   async function init() {
+    setupInAppBanner();
     bindCopyButtons();
     bindGuideTabs();
 

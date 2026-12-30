@@ -15,6 +15,25 @@
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
+  <!-- 微信 / 应用内浏览器高对比度引导横幅（UA 检测或 ?preview_inapp=1 触发） -->
+  <div class="inapp-banner hidden" id="inapp-banner" role="alert">
+    <div class="inapp-banner-inner">
+      <div class="inapp-banner-content">
+        <p class="inapp-banner-title">当前在微信/应用内浏览器中，可能无法直接下载</p>
+        <p class="inapp-banner-desc">请点击右上角「···」，选择「在浏览器中打开」</p>
+      </div>
+      <div class="inapp-banner-actions">
+        <button type="button" class="inapp-copy-btn" id="inapp-copy-url">复制链接</button>
+        <span class="inapp-arrow" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7 17 17 7"/>
+            <path d="M9 7h8v8"/>
+          </svg>
+        </span>
+      </div>
+    </div>
+  </div>
+
   <div class="page">
     <header class="header">
       <div class="brand">
@@ -38,6 +57,16 @@
     </header>
 
     <main class="main">
+      <!-- 常驻浏览器访问提示 -->
+      <div class="browser-notice" id="browser-notice" role="note">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"/>
+          <path d="M12 16v-4"/>
+          <path d="M12 8h.01"/>
+        </svg>
+        <span><strong>请使用系统浏览器访问</strong>：微信、QQ 等应用内浏览器可能会拦截 <code>.apks</code> / <code>.apk</code> 文件下载。</span>
+      </div>
+
       <!-- 主下载卡片 -->
       <section class="card hero-card" id="release-card" aria-live="polite">
         <div class="loading-state" id="loading-state">
