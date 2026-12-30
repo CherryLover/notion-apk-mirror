@@ -2,7 +2,10 @@
 
 开源、极简、低维护成本的 **Notion Android（`notion.id`）官方原版安装包** 国内下载镜像站。
 
-通过 GitHub Actions 每周自动检测 Google Play 最新版本，使用 EFF 官方开源工具 [`apkeep`](https://github.com/EFForg/apkeep) 直接拉取未修改的原版安装包，上传至 Cloudflare R2 对象存储，并通过 Cloudflare Pages 提供移动端优先的纯静态下载页面。
+- **主访问地址**：https://notionapk.flyooo.uk
+- **Pages 备用地址**：https://notion-apk-mirror.pages.dev
+
+通过 GitHub Actions 每周自动检测 Google Play 最新版本，使用 EFF 官方开源工具 [`apkeep`](https://github.com/EFForg/apkeep)（开启 `split_apk=true,locale=zh_CN,timezone=Asia/Shanghai`）直接拉取未修改的原版完整 Split APKs，上传至 Cloudflare R2 对象存储，并通过 Cloudflare Pages 提供移动端优先的纯静态下载页面。
 
 ---
 

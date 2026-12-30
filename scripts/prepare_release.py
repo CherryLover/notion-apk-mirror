@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare apkeep download output for R2 upload and extract SHA-256 + signer cert fingerprint."""
+"""Prepare apkeep download output for R2 upload and validate APK / Split APKs integrity."""
 
 from __future__ import annotations
 
@@ -15,6 +15,15 @@ import sys
 import tempfile
 import zipfile
 from pathlib import Path
+from typing import Any
+
+SPLIT_REQUIRED_MARKERS = (
+    "com.android.vending.splits.required",
+    "requiredSplitTypes",
+    "isSplitRequired",
+)
+
+KNOWN_ABIS = ("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
 
 
 def sha256_file(path: Path) -> str:
@@ -52,7 +61,6 @@ def find_apksigner() -> str | None:
 
 def extract_signer_sha256(apk_path: Path) -> str:
     """Extract official APK signing certificate SHA-256 fingerprint without modifying the APK."""
-    # Method 1: apksigner verify --print-certs (supports APK Signature Scheme v1/v2/v3/v4)
     apksigner = find_apksigner()
     if apksigner:
         proc = subprocess.run(
@@ -70,7 +78,6 @@ def extract_signer_sha256(apk_path: Path) -> str:
         if match:
             return format_fingerprint(match.group(1))
 
-    # Method 2: keytool -printcert -jarfile <apk> (works for v1 JAR signatures)
     keytool = shutil.which("keytool")
     if keytool:
         proc = subprocess.run(
@@ -84,7 +91,6 @@ def extract_signer_sha256(apk_path: Path) -> str:
         if match:
             return format_fingerprint(match.group(1))
 
-        # Method 3: Extract META-INF/*.RSA|DSA|EC and inspect with keytool -printcert -file
         try:
             with zipfile.ZipFile(apk_path, "r") as zf:
                 cert_entries = [
@@ -113,19 +119,118 @@ def extract_signer_sha256(apk_path: Path) -> str:
     return ""
 
 
+def inspect_apk(apk_path: Path, display_name: str | None = None) -> dict[str, Any]:
+    """Inspect an APK zip for native ABIs and split-required manifest markers."""
+    abis: set[str] = set()
+    split_markers_found: list[str] = []
+
+    with zipfile.ZipFile(apk_path, "r") as zf:
+        names = zf.namelist()
+        for entry in names:
+            if entry.startswith("lib/"):
+                parts = entry.split("/")
+                if len(parts) >= 3 and parts[1]:
+                    abis.add(parts[1])
+
+        if "AndroidManifest.xml" in names:
+            manifest_bytes = zf.read("AndroidManifest.xml")
+            for marker in SPLIT_REQUIRED_MARKERS:
+                if (
+                    marker.encode("utf-8") in manifest_bytes
+                    or marker.encode("utf-16le") in manifest_bytes
+                ):
+                    split_markers_found.append(marker)
+
+    return {
+        "name": display_name or apk_path.name,
+        "sizeBytes": apk_path.stat().st_size,
+        "abis": sorted(abis),
+        "requiresSplits": len(split_markers_found) > 0,
+        "splitMarkers": split_markers_found,
+    }
+
+
 def pick_base_apk(apk_files: list[Path]) -> Path:
     """Choose the primary base APK from a list of split APKs."""
     for candidate in apk_files:
         name = candidate.name.lower()
         if name == "base.apk" or name == "notion.id.apk":
             return candidate
-    non_config = [p for p in apk_files if not p.name.lower().startswith("config.")]
+    non_config = [
+        p
+        for p in apk_files
+        if not p.name.lower().startswith(("config.", "split_config."))
+    ]
     if non_config:
         return max(non_config, key=lambda p: p.stat().st_size)
     return max(apk_files, key=lambda p: p.stat().st_size)
 
 
-def prepare_release(download_dir: Path, output_dir: Path, version: str) -> dict:
+def has_abi_split(split_infos: list[dict[str, Any]]) -> bool:
+    for info in split_infos:
+        if info.get("abis"):
+            return True
+        lower_name = str(info.get("name", "")).lower().replace("-", "_")
+        if any(abi.replace("-", "_") in lower_name for abi in KNOWN_ABIS):
+            return True
+    return False
+
+
+def validate_split_bundle(
+    split_infos: list[dict[str, Any]],
+    has_base_apk: bool,
+    archive_name: str,
+) -> list[str]:
+    if len(split_infos) < 2:
+        raise RuntimeError(
+            f"Split archive {archive_name} contains fewer than 2 APKs: {split_infos}"
+        )
+    if not has_base_apk:
+        raise RuntimeError(
+            f"Split archive {archive_name} is missing base.apk."
+        )
+    if not has_abi_split(split_infos):
+        raise RuntimeError(
+            f"Split archive {archive_name} does not contain any ABI split "
+            f"(no lib/<abi> entries or ABI split APK found): "
+            f"{[s['name'] for s in split_infos]}"
+        )
+    all_abis = sorted({abi for s in split_infos for abi in s.get("abis", [])})
+    return all_abis
+
+
+def inspect_bundle_archive(archive_path: Path) -> tuple[list[dict[str, Any]], str, list[str]]:
+    """Inspect an existing .apks or .xapk archive, extract signer fingerprint and split details."""
+    with zipfile.ZipFile(archive_path, "r") as zf:
+        apk_members = sorted(n for n in zf.namelist() if n.lower().endswith(".apk"))
+        if not apk_members:
+            raise RuntimeError(f"Archive {archive_path.name} contains no .apk entries.")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            extracted: list[Path] = []
+            for member in apk_members:
+                target = Path(tmpdir) / Path(member).name
+                target.write_bytes(zf.read(member))
+                extracted.append(target)
+
+            base_apk = pick_base_apk(extracted)
+            signer_sha256 = extract_signer_sha256(base_apk)
+            split_infos = [
+                {
+                    "name": info["name"],
+                    "sizeBytes": info["sizeBytes"],
+                    "abis": info["abis"],
+                }
+                for info in (inspect_apk(p) for p in extracted)
+            ]
+            has_base = any(
+                p.name.lower() in ("base.apk", "notion.id.apk") for p in extracted
+            )
+            all_abis = validate_split_bundle(split_infos, has_base, archive_path.name)
+            return split_infos, signer_sha256, all_abis
+
+
+def prepare_release(download_dir: Path, output_dir: Path, version: str) -> dict[str, Any]:
     output_dir.mkdir(parents=True, exist_ok=True)
     safe_version = re.sub(r"[^0-9A-Za-z._-]", "_", version)
 
@@ -139,20 +244,7 @@ def prepare_release(download_dir: Path, output_dir: Path, version: str) -> dict:
         filename = f"Notion-{safe_version}.xapk"
         dest = output_dir / filename
         shutil.copy2(src, dest)
-        splits: list[str] = []
-        signer_sha256 = ""
-        with zipfile.ZipFile(dest, "r") as zf:
-            apk_members = sorted(n for n in zf.namelist() if n.lower().endswith(".apk"))
-            splits = [Path(n).name for n in apk_members]
-            if apk_members:
-                with tempfile.TemporaryDirectory() as tmpdir:
-                    extracted = []
-                    for member in apk_members:
-                        target = Path(tmpdir) / Path(member).name
-                        target.write_bytes(zf.read(member))
-                        extracted.append(target)
-                    base_apk = pick_base_apk(extracted)
-                    signer_sha256 = extract_signer_sha256(base_apk)
+        splits, signer_sha256, abis = inspect_bundle_archive(dest)
         return {
             "version": version,
             "filename": filename,
@@ -161,6 +253,7 @@ def prepare_release(download_dir: Path, output_dir: Path, version: str) -> dict:
             "sizeBytes": dest.stat().st_size,
             "sha256": sha256_file(dest),
             "signerSha256": signer_sha256,
+            "abis": abis,
             "splits": splits,
         }
 
@@ -170,20 +263,7 @@ def prepare_release(download_dir: Path, output_dir: Path, version: str) -> dict:
         filename = f"Notion-{safe_version}.apks"
         dest = output_dir / filename
         shutil.copy2(src, dest)
-        splits = []
-        signer_sha256 = ""
-        with zipfile.ZipFile(dest, "r") as zf:
-            apk_members = sorted(n for n in zf.namelist() if n.lower().endswith(".apk"))
-            splits = [Path(n).name for n in apk_members]
-            if apk_members:
-                with tempfile.TemporaryDirectory() as tmpdir:
-                    extracted = []
-                    for member in apk_members:
-                        target = Path(tmpdir) / Path(member).name
-                        target.write_bytes(zf.read(member))
-                        extracted.append(target)
-                    base_apk = pick_base_apk(extracted)
-                    signer_sha256 = extract_signer_sha256(base_apk)
+        splits, signer_sha256, abis = inspect_bundle_archive(dest)
         return {
             "version": version,
             "filename": filename,
@@ -192,12 +272,21 @@ def prepare_release(download_dir: Path, output_dir: Path, version: str) -> dict:
             "sizeBytes": dest.stat().st_size,
             "sha256": sha256_file(dest),
             "signerSha256": signer_sha256,
+            "abis": abis,
             "splits": splits,
         }
 
-    # Case 3: Single standalone APK
+    # Case 3: Single standalone APK -> strictly reject incomplete base APK that requires splits
     if len(apk_files) == 1:
         src = apk_files[0]
+        info = inspect_apk(src)
+        if info["requiresSplits"]:
+            raise RuntimeError(
+                f"Refusing to package incomplete single APK ({src.name}): "
+                f"AndroidManifest.xml declares split requirements {info['splitMarkers']} "
+                f"(abis={info['abis']}), but no split APKs were downloaded. "
+                "Ensure apkeep is invoked with -o split_apk=true."
+            )
         filename = f"Notion-{safe_version}.apk"
         dest = output_dir / filename
         shutil.copy2(src, dest)
@@ -210,19 +299,41 @@ def prepare_release(download_dir: Path, output_dir: Path, version: str) -> dict:
             "sizeBytes": dest.stat().st_size,
             "sha256": sha256_file(dest),
             "signerSha256": signer_sha256,
+            "abis": info["abis"],
             "splits": [],
         }
 
     # Case 4: Multiple split APKs -> package untouched original APKs into .apks archive
+    # Normalize the base APK entry name inside .apks to base.apk (APK bytes & signature untouched)
     if len(apk_files) > 1:
         filename = f"Notion-{safe_version}.apks"
         dest = output_dir / filename
         base_apk = pick_base_apk(apk_files)
         signer_sha256 = extract_signer_sha256(base_apk)
-        splits = [p.name for p in apk_files]
+
+        ordered_entries: list[tuple[Path, str]] = [(base_apk, "base.apk")]
+        for apk in apk_files:
+            if apk == base_apk:
+                continue
+            ordered_entries.append((apk, apk.name))
+
+        split_infos: list[dict[str, Any]] = []
+        for apk_path, arcname in ordered_entries:
+            info = inspect_apk(apk_path, display_name=arcname)
+            split_infos.append(
+                {
+                    "name": info["name"],
+                    "sizeBytes": info["sizeBytes"],
+                    "abis": info["abis"],
+                }
+            )
+
+        abis = validate_split_bundle(split_infos, has_base_apk=True, archive_name=filename)
+
         with zipfile.ZipFile(dest, "w", compression=zipfile.ZIP_STORED) as zf:
-            for apk in apk_files:
-                zf.write(apk, arcname=apk.name)
+            for apk_path, arcname in ordered_entries:
+                zf.write(apk_path, arcname=arcname)
+
         return {
             "version": version,
             "filename": filename,
@@ -231,7 +342,8 @@ def prepare_release(download_dir: Path, output_dir: Path, version: str) -> dict:
             "sizeBytes": dest.stat().st_size,
             "sha256": sha256_file(dest),
             "signerSha256": signer_sha256,
-            "splits": splits,
+            "abis": abis,
+            "splits": split_infos,
         }
 
     raise RuntimeError(f"No .apk, .apks, or .xapk files found in {download_dir}")
@@ -239,7 +351,7 @@ def prepare_release(download_dir: Path, output_dir: Path, version: str) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Package apkeep output and compute SHA-256 + signer fingerprint."
+        description="Package apkeep output, validate splits, and compute SHA-256 + signer fingerprint."
     )
     parser.add_argument("--download-dir", required=True, help="Directory with apkeep output")
     parser.add_argument("--output-dir", required=True, help="Directory to write release artifact")

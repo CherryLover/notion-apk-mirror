@@ -79,6 +79,7 @@ jobs:
           ./apkeep \
             -a "${PACKAGE_ID}" \
             -d google-play \
+            -o "split_apk=true,locale=zh_CN,timezone=Asia/Shanghai" \
             -e "${GOOGLE_EMAIL}" \
             -t "${GOOGLE_AAS_TOKEN}" \
             ./downloads

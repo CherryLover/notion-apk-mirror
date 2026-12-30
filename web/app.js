@@ -240,9 +240,20 @@
       $("splits-count").textContent = String(splits.length);
       const listEl = $("splits-list");
       listEl.innerHTML = "";
-      splits.forEach((name) => {
+      splits.forEach((item) => {
         const li = document.createElement("li");
-        li.textContent = name;
+        if (typeof item === "string") {
+          li.textContent = item;
+        } else if (item && typeof item === "object") {
+          const parts = [item.name || "unknown.apk"];
+          if (typeof item.sizeBytes === "number" && item.sizeBytes > 0) {
+            parts.push(formatBytes(item.sizeBytes));
+          }
+          if (Array.isArray(item.abis) && item.abis.length > 0) {
+            parts.push(item.abis.join(", "));
+          }
+          li.textContent = parts.join(" · ");
+        }
         listEl.appendChild(li);
       });
       splitsDetails.classList.remove("hidden");

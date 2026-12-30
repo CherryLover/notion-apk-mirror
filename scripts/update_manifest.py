@@ -72,6 +72,7 @@ def main() -> int:
         "downloadUrl": download_url,
         "syncedAt": now_iso,
         "minAndroid": args.min_android,
+        "abis": meta.get("abis", []),
         "splits": meta.get("splits", []),
     }
 
