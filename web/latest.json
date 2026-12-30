@@ -5,17 +5,19 @@
   "source": "Google Play",
   "publicBaseUrl": "https://s3-store.flyooo.uk",
   "detectedVersion": "0.6.4499",
-  "updatedAt": "2026-12-30T07:12:14Z",
+  "updatedAt": "2026-12-30T07:37:49Z",
   "latest": {
     "version": "0.6.4499",
-    "filename": "Notion-0.6.4499.apks",
-    "format": "APKS",
-    "sizeBytes": 206525246,
-    "sha256": "b31ab2e22fa256fc92eefd7f562d758974d70c9bb013860a04eb24767284c784",
-    "signerSha256": "60:07:89:A4:63:AC:58:12:B9:44:C6:95:C1:8C:89:AC:AE:94:57:99:9D:8C:D3:5C:A2:7A:09:2C:DD:5D:9A:8D",
-    "r2Key": "notion-apk/releases/0.6.4499/Notion-0.6.4499.apks",
-    "downloadUrl": "https://s3-store.flyooo.uk/notion-apk/releases/0.6.4499/Notion-0.6.4499.apks",
-    "syncedAt": "2026-12-30T07:12:14Z",
+    "filename": "Notion-0.6.4499.apk",
+    "format": "APK",
+    "sizeBytes": 190115669,
+    "sha256": "618b7ed2e101407b3d76c1beec4a0cacae2f65e1d1666170193ed8bd0d729300",
+    "signerSha256": "EB:5E:D0:63:E7:C4:35:99:F3:43:61:2A:34:A5:EA:F8:B3:A8:75:4C:7C:CE:83:8D:E5:8E:F2:CA:7B:4D:C2:8F",
+    "originalSignerSha256": "60:07:89:A4:63:AC:58:12:B9:44:C6:95:C1:8C:89:AC:AE:94:57:99:9D:8C:D3:5C:A2:7A:09:2C:DD:5D:9A:8D",
+    "buildRunUrl": "https://github.com/CherryLover/notion-apk-mirror/actions/runs/52704513077",
+    "r2Key": "notion-apk/releases/0.6.4499/Notion-0.6.4499.apk",
+    "downloadUrl": "https://s3-store.flyooo.uk/notion-apk/releases/0.6.4499/Notion-0.6.4499.apk",
+    "syncedAt": "2026-12-30T07:37:49Z",
     "minAndroid": "8.0",
     "abis": [
       "arm64-v8a"
@@ -43,19 +45,30 @@
         "sizeBytes": 315602,
         "abis": []
       }
-    ]
+    ],
+    "originalBundle": {
+      "filename": "Notion-0.6.4499.apks",
+      "format": "APKS",
+      "sizeBytes": 206525246,
+      "sha256": "ae1b0cbf4ae2335d717231950d776f1432acafd100a0b2949952be303fdb4de9",
+      "signerSha256": "60:07:89:A4:63:AC:58:12:B9:44:C6:95:C1:8C:89:AC:AE:94:57:99:9D:8C:D3:5C:A2:7A:09:2C:DD:5D:9A:8D",
+      "r2Key": "notion-apk/releases/0.6.4499/Notion-0.6.4499.apks",
+      "downloadUrl": "https://s3-store.flyooo.uk/notion-apk/releases/0.6.4499/Notion-0.6.4499.apks"
+    }
   },
   "history": [
     {
       "version": "0.6.4499",
-      "filename": "Notion-0.6.4499.apks",
-      "format": "APKS",
-      "sizeBytes": 206525246,
-      "sha256": "b31ab2e22fa256fc92eefd7f562d758974d70c9bb013860a04eb24767284c784",
-      "signerSha256": "60:07:89:A4:63:AC:58:12:B9:44:C6:95:C1:8C:89:AC:AE:94:57:99:9D:8C:D3:5C:A2:7A:09:2C:DD:5D:9A:8D",
-      "r2Key": "notion-apk/releases/0.6.4499/Notion-0.6.4499.apks",
-      "downloadUrl": "https://s3-store.flyooo.uk/notion-apk/releases/0.6.4499/Notion-0.6.4499.apks",
-      "syncedAt": "2026-12-30T07:12:14Z",
+      "filename": "Notion-0.6.4499.apk",
+      "format": "APK",
+      "sizeBytes": 190115669,
+      "sha256": "618b7ed2e101407b3d76c1beec4a0cacae2f65e1d1666170193ed8bd0d729300",
+      "signerSha256": "EB:5E:D0:63:E7:C4:35:99:F3:43:61:2A:34:A5:EA:F8:B3:A8:75:4C:7C:CE:83:8D:E5:8E:F2:CA:7B:4D:C2:8F",
+      "originalSignerSha256": "60:07:89:A4:63:AC:58:12:B9:44:C6:95:C1:8C:89:AC:AE:94:57:99:9D:8C:D3:5C:A2:7A:09:2C:DD:5D:9A:8D",
+      "buildRunUrl": "https://github.com/CherryLover/notion-apk-mirror/actions/runs/52704513077",
+      "r2Key": "notion-apk/releases/0.6.4499/Notion-0.6.4499.apk",
+      "downloadUrl": "https://s3-store.flyooo.uk/notion-apk/releases/0.6.4499/Notion-0.6.4499.apk",
+      "syncedAt": "2026-12-30T07:37:49Z",
       "minAndroid": "8.0",
       "abis": [
         "arm64-v8a"
@@ -83,7 +96,16 @@
           "sizeBytes": 315602,
           "abis": []
         }
-      ]
+      ],
+      "originalBundle": {
+        "filename": "Notion-0.6.4499.apks",
+        "format": "APKS",
+        "sizeBytes": 206525246,
+        "sha256": "ae1b0cbf4ae2335d717231950d776f1432acafd100a0b2949952be303fdb4de9",
+        "signerSha256": "60:07:89:A4:63:AC:58:12:B9:44:C6:95:C1:8C:89:AC:AE:94:57:99:9D:8C:D3:5C:A2:7A:09:2C:DD:5D:9A:8D",
+        "r2Key": "notion-apk/releases/0.6.4499/Notion-0.6.4499.apks",
+        "downloadUrl": "https://s3-store.flyooo.uk/notion-apk/releases/0.6.4499/Notion-0.6.4499.apks"
+      }
     }
   ]
 }
