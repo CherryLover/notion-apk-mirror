@@ -1,0 +1,19 @@
+# Local work / build artifacts
+.DS_Store
+__pycache__/
+*.pyc
+.pytest_cache/
+dist/
+downloads/
+release-out/
+apkeep
+apkeep-*
+.wrangler/
+
+# Environment & secrets (never commit!)
+.env
+.env.*
+*.pem
+*.key
+*.jks
+*.keystore

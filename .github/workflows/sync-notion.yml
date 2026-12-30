@@ -1,0 +1,187 @@
+name: Sync Notion Android APK
+
+on:
+  schedule:
+    # 每周一 UTC 02:00（北京时间 10:00）
+    - cron: '0 2 * * 1'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: '跳过版本比对，强制重新同步最新安装包'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-notion-apk
+  cancel-in-progress: false
+
+env:
+  PACKAGE_ID: notion.id
+  R2_BUCKET: s3-hono
+  R2_PREFIX: notion-apk/releases
+  R2_MANIFEST_KEY: notion-apk/latest.json
+  PUBLIC_BASE_URL: https://s3-store.flyooo.uk
+  PAGES_PROJECT: notion-apk-mirror
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Check latest Google Play version
+        id: check
+        run: |
+          FORCE_FLAG=""
+          if [ "${{ inputs.force }}" = "true" ]; then
+            FORCE_FLAG="--force"
+          fi
+          python3 scripts/check_version.py \
+            --package-id "${PACKAGE_ID}" \
+            --manifest web/latest.json \
+            ${FORCE_FLAG}
+
+      - name: Skip when already up to date
+        if: steps.check.outputs.needs_update != 'true'
+        run: |
+          echo "Notion Android v${{ steps.check.outputs.latest_version }} is already synced. Nothing to do."
+
+      - name: Download EFF apkeep (Linux x86_64)
+        if: steps.check.outputs.needs_update == 'true'
+        run: |
+          curl -fSL \
+            -o ./apkeep \
+            "https://github.com/EFForg/apkeep/releases/latest/download/apkeep-x86_64-unknown-linux-gnu"
+          chmod +x ./apkeep
+          ./apkeep --version
+
+      - name: Download official Notion package from Google Play
+        if: steps.check.outputs.needs_update == 'true'
+        env:
+          GOOGLE_EMAIL: ${{ secrets.GOOGLE_EMAIL }}
+          GOOGLE_AAS_TOKEN: ${{ secrets.GOOGLE_AAS_TOKEN }}
+        run: |
+          if [ -z "${GOOGLE_EMAIL}" ] || [ -z "${GOOGLE_AAS_TOKEN}" ]; then
+            echo "::error::Missing GOOGLE_EMAIL or GOOGLE_AAS_TOKEN GitHub Secret."
+            exit 1
+          fi
+          mkdir -p ./downloads
+          ./apkeep \
+            -a "${PACKAGE_ID}" \
+            -d google-play \
+            -e "${GOOGLE_EMAIL}" \
+            -t "${GOOGLE_AAS_TOKEN}" \
+            ./downloads
+          ls -laR ./downloads
+
+      - name: Prepare release package and verify checksums
+        id: prepare
+        if: steps.check.outputs.needs_update == 'true'
+        run: |
+          python3 scripts/prepare_release.py \
+            --download-dir ./downloads \
+            --output-dir ./release-out \
+            --version "${{ steps.check.outputs.latest_version }}" \
+            --metadata-out ./release-out/metadata.json
+
+      - name: Update local manifest (keep latest 3 versions)
+        if: steps.check.outputs.needs_update == 'true'
+        run: |
+          python3 scripts/update_manifest.py \
+            --manifest web/latest.json \
+            --metadata ./release-out/metadata.json \
+            --public-base-url "${PUBLIC_BASE_URL}" \
+            --r2-prefix "${R2_PREFIX}" \
+            --min-android "${{ steps.check.outputs.min_android }}" \
+            --keep 3 \
+            --pruned-keys-out ./release-out/pruned_keys.txt
+
+      - name: Set up Node.js for Wrangler
+        if: steps.check.outputs.needs_update == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Upload package and manifest to Cloudflare R2
+        if: steps.check.outputs.needs_update == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          VERSION: ${{ steps.check.outputs.latest_version }}
+          FILENAME: ${{ steps.prepare.outputs.filename }}
+          FILEPATH: ${{ steps.prepare.outputs.filepath }}
+          PKG_FORMAT: ${{ steps.prepare.outputs.format }}
+        run: |
+          if [ -z "${CLOUDFLARE_API_TOKEN}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID}" ]; then
+            echo "::error::Missing CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID GitHub Secret."
+            exit 1
+          fi
+
+          CONTENT_TYPE="application/octet-stream"
+          if [ "${PKG_FORMAT}" = "APK" ]; then
+            CONTENT_TYPE="application/vnd.android.package-archive"
+          fi
+
+          R2_KEY="${R2_PREFIX}/${VERSION}/${FILENAME}"
+          npx --yes wrangler@4 r2 object put "${R2_BUCKET}/${R2_KEY}" \
+            --file "${FILEPATH}" \
+            --content-type "${CONTENT_TYPE}" \
+            --cache-control "public, max-age=31536000, immutable" \
+            --remote
+
+          npx --yes wrangler@4 r2 object put "${R2_BUCKET}/${R2_MANIFEST_KEY}" \
+            --file "web/latest.json" \
+            --content-type "application/json; charset=utf-8" \
+            --cache-control "public, max-age=300" \
+            --remote
+
+      - name: Prune older releases from Cloudflare R2
+        if: steps.check.outputs.needs_update == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -s ./release-out/pruned_keys.txt ]; then
+            while IFS= read -r key; do
+              [ -z "${key}" ] && continue
+              echo "Deleting pruned R2 object: ${R2_BUCKET}/${key}"
+              npx --yes wrangler@4 r2 object delete "${R2_BUCKET}/${key}" --remote || true
+            done < ./release-out/pruned_keys.txt
+          else
+            echo "No older releases to prune."
+          fi
+
+      - name: Commit and push updated web/latest.json
+        if: steps.check.outputs.needs_update == 'true'
+        env:
+          VERSION: ${{ steps.check.outputs.latest_version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web/latest.json
+          if git diff --cached --quiet; then
+            echo "No changes to web/latest.json."
+          else
+            git commit -m "chore: sync Notion Android v${VERSION}"
+            git push origin HEAD:main
+          fi
+
+      - name: Deploy static site to Cloudflare Pages
+        if: steps.check.outputs.needs_update == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx --yes wrangler@4 pages deploy web \
+            --project-name "${PAGES_PROJECT}" \
+            --branch main

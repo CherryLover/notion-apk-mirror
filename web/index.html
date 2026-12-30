@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Notion Android 官方原版镜像下载</title>
+  <meta name="description" content="Notion Android（notion.id）Google Play 官方原版安装包国内下载镜像，自动同步、提供 SHA-256 与官方签名指纹校验。">
+  <meta name="theme-color" content="#fbfbfa">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="page">
+    <header class="header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 4.5h11.5L19 7v12.5H7.5L5 17V4.5Z"/>
+            <path d="M9 15.5V9.2l5.5 6.3V9.2"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>Notion Android 镜像</h1>
+          <p>Google Play 官方原包 · 每周自动同步</p>
+        </div>
+      </div>
+      <a class="icon-link" href="https://github.com/CherryLover/notion-apk-mirror" target="_blank" rel="noopener noreferrer" aria-label="GitHub 仓库">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+          <path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.53 2.87 8.37 6.84 9.73.5.1.68-.22.68-.49 0-.24-.01-.88-.01-1.72-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.9 1.57 2.35 1.12 2.92.86.09-.67.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.08 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.31.1-2.73 0 0 .84-.28 2.75 1.05A9.38 9.38 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.42.2 2.47.1 2.73.64.72 1.03 1.64 1.03 2.76 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.6.69.49A10.27 10.27 0 0 0 22 12.26C22 6.58 17.52 2 12 2Z"/>
+        </svg>
+        <span>GitHub</span>
+      </a>
+    </header>
+
+    <main class="main">
+      <!-- 主下载卡片 -->
+      <section class="card hero-card" id="release-card" aria-live="polite">
+        <div class="loading-state" id="loading-state">
+          <div class="spinner" aria-hidden="true"></div>
+          <span>正在加载最新版本信息…</span>
+        </div>
+
+        <div class="error-state hidden" id="error-state">
+          <p class="error-title">无法加载版本清单</p>
+          <p class="error-desc" id="error-message">请刷新页面重试，或稍后访问。</p>
+        </div>
+
+        <!-- 等待首次同步状态 -->
+        <div class="pending-state hidden" id="pending-state">
+          <div class="status-row">
+            <span class="badge badge-pending">等待首次同步</span>
+            <span class="mono muted" id="pending-package">notion.id</span>
+          </div>
+          <h2 class="version-heading" id="pending-version">已探测到最新版本 v0.6.4499</h2>
+          <p class="pending-desc">
+            镜像站与自动同步工作流已就绪，正在等待首次 GitHub Actions 任务从 Google Play 拉取并上传官方安装包。完成后此页面将自动开放下载与校验信息。
+          </p>
+          <div class="pending-meta">
+            <span>最近检测：<strong id="pending-updated">—</strong></span>
+            <span>来源：<strong>Google Play</strong></span>
+          </div>
+          <a class="btn btn-secondary" href="https://github.com/CherryLover/notion-apk-mirror/actions" target="_blank" rel="noopener noreferrer">
+            查看 GitHub Actions 同步进度
+          </a>
+        </div>
+
+        <!-- 正常可下载状态 -->
+        <div class="ready-state hidden" id="ready-state">
+          <div class="status-row">
+            <span class="badge badge-ready">官方原包</span>
+            <span class="badge badge-format" id="release-format">APK</span>
+            <span class="badge badge-subtle hidden" id="release-min-android">Android 8.0+</span>
+          </div>
+
+          <div class="release-title-row">
+            <h2 class="version-heading" id="release-version">v0.0.0</h2>
+            <span class="mono muted" id="release-package">notion.id</span>
+          </div>
+
+          <dl class="meta-grid">
+            <div class="meta-item">
+              <dt>更新日期</dt>
+              <dd id="release-date">—</dd>
+            </div>
+            <div class="meta-item">
+              <dt>文件大小</dt>
+              <dd id="release-size">—</dd>
+            </div>
+            <div class="meta-item">
+              <dt>文件名</dt>
+              <dd class="mono truncate" id="release-filename">—</dd>
+            </div>
+          </dl>
+
+          <a class="btn btn-primary" id="download-btn" href="#" download>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v12"/>
+              <path d="m7 10 5 5 5-5"/>
+              <path d="M5 20h14"/>
+            </svg>
+            <span id="download-btn-label">立即下载</span>
+          </a>
+
+          <p class="format-hint hidden" id="split-hint">
+            此版本为 Split APKs 分包格式，需使用 <strong>SAI (Split APKs Installer)</strong> 等支持分包的安装器进行安装，完整保留官方原始签名。
+          </p>
+
+          <details class="splits-details hidden" id="splits-details">
+            <summary>查看所含分包文件（<span id="splits-count">0</span> 个）</summary>
+            <ul class="splits-list mono" id="splits-list"></ul>
+          </details>
+        </div>
+      </section>
+
+      <!-- 安全校验区 -->
+      <section class="card" id="security-card">
+        <div class="section-head">
+          <h3>安全与完整性校验</h3>
+          <span class="muted small">原包直出 · 零修改</span>
+        </div>
+
+        <div class="hash-group">
+          <div class="hash-row">
+            <div class="hash-label-row">
+              <span class="hash-label">文件 SHA-256</span>
+              <button type="button" class="copy-btn" data-copy-target="file-sha256" disabled>复制</button>
+            </div>
+            <code class="hash-value mono" id="file-sha256">首次同步完成后自动生成</code>
+          </div>
+
+          <div class="hash-row">
+            <div class="hash-label-row">
+              <span class="hash-label">Notion 官方签名证书 SHA-256</span>
+              <button type="button" class="copy-btn" data-copy-target="signer-sha256" disabled>复制</button>
+            </div>
+            <code class="hash-value mono" id="signer-sha256">首次同步完成后自动提取</code>
+          </div>
+        </div>
+
+        <p class="note-text">
+          所有安装包均在 GitHub Actions 公开构建日志中通过 EFF <code>apkeep</code> 直接从 Google Play 拉取，未经过任何重打包或二次签名，可放心与官方版本直接覆盖升级。
+        </p>
+      </section>
+
+      <!-- 安装指引区 -->
+      <section class="card" id="guide-card">
+        <div class="section-head">
+          <h3>安装指引</h3>
+          <div class="tab-group" role="tablist" aria-label="安装包格式指引">
+            <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="apk">单包 .apk</button>
+            <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="apks">分包 .apks / .xapk</button>
+          </div>
+        </div>
+
+        <ol class="steps-list" id="guide-apk" role="tabpanel">
+          <li>
+            <span class="step-num">1</span>
+            <div>
+              <strong>下载安装包</strong>
+              <p>点击上方“立即下载”按钮，使用系统浏览器将 <code>.apk</code> 文件保存至手机。</p>
+            </div>
+          </li>
+          <li>
+            <span class="step-num">2</span>
+            <div>
+              <strong>允许安装未知应用</strong>
+              <p>点击下载完成的文件，若系统提示安全限制，请按指引为浏览器开启“允许安装未知来源应用”。</p>
+            </div>
+          </li>
+          <li>
+            <span class="step-num">3</span>
+            <div>
+              <strong>完成安装或覆盖升级</strong>
+              <p>原包保留 Notion 官方签名，已安装过 Google Play 版本的设备可直接覆盖更新，无需卸载。</p>
+            </div>
+          </li>
+        </ol>
+
+        <ol class="steps-list hidden" id="guide-apks" role="tabpanel">
+          <li>
+            <span class="step-num">1</span>
+            <div>
+              <strong>下载分包压缩文件</strong>
+              <p>点击上方“立即下载”，将 <code>.apks</code> 或 <code>.xapk</code> 文件保存到手机本地目录。</p>
+            </div>
+          </li>
+          <li>
+            <span class="step-num">2</span>
+            <div>
+              <strong>准备分包安装器（如 SAI）</strong>
+              <p>安卓系统自带安装器无法直接打开分包格式，请先安装开源工具 <strong>SAI (Split APKs Installer)</strong> 或 MT 管理器。</p>
+            </div>
+          </li>
+          <li>
+            <span class="step-num">3</span>
+            <div>
+              <strong>选择文件一键安装</strong>
+              <p>打开 SAI，点击“安装 APKs”，选中刚下载的 <code>.apks</code> / <code>.xapk</code> 文件即可完整保留官方原签名完成安装。</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <!-- 历史版本折叠区 -->
+      <section class="card history-card" id="history-card">
+        <details id="history-details">
+          <summary class="history-summary">
+            <span>历史版本（最近 3 个版本）</span>
+            <span class="muted small" id="history-count">0 个可用</span>
+          </summary>
+          <div class="history-body" id="history-body">
+            <p class="muted small empty-history">暂无已归档的历史版本。</p>
+          </div>
+        </details>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p class="disclaimer">
+        免责声明：本站为非官方镜像，仅提供国内网络环境下的下载便利。所有安装包均来自 Google Play 官方渠道，未做任何修改或重新签名，软件版权与商标归 Notion Labs, Inc. 所有。
+      </p>
+      <div class="footer-links">
+        <a href="https://github.com/CherryLover/notion-apk-mirror" target="_blank" rel="noopener noreferrer">开源仓库</a>
+        <span aria-hidden="true">·</span>
+        <a href="./latest.json" target="_blank" rel="noopener noreferrer">latest.json</a>
+        <span aria-hidden="true">·</span>
+        <a href="https://play.google.com/store/apps/details?id=notion.id" target="_blank" rel="noopener noreferrer">Google Play 原页</a>
+      </div>
+    </footer>
+  </div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
