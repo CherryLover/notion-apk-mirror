@@ -3,8 +3,47 @@
 
   const $ = (id) => document.getElementById(id);
 
+  const APPS = {
+    notion: {
+      id: "notion",
+      name: "Notion",
+      packageId: "notion.id",
+      manifestPath: "./latest.json",
+      manifestLabel: "latest.json",
+      pageTitle: "Notion Android 官方原版镜像下载",
+      brandTitle: "Notion Android 镜像",
+      brandSubtitle: "Google Play 官方原包 · 每周自动同步",
+      playUrl: "https://play.google.com/store/apps/details?id=notion.id",
+      apkNoteHtml:
+        '单文件 APK 由官方原包自动合并并固定重签，<strong>邮箱 / 密码 / 验证码登录正常</strong>；如需 Continue with Google 一键登录或追求官方原签名，请使用下方原签名 <code>.apks</code> 分包。',
+      bundleSummarySuffix: "支持 Google 一键登录",
+      bundleDescHtml:
+        "完整保留 Google Play 原始签名与分包结构，适合追求官方原签名或需要使用 <strong>Continue with Google</strong> 一键登录的用户（需借助 SAI 等分包安装器安装）。",
+      defaultBundleFilename: "Notion.apks",
+    },
+    chrome: {
+      id: "chrome",
+      name: "Google Chrome",
+      packageId: "com.android.chrome",
+      manifestPath: "./chrome-latest.json",
+      manifestLabel: "chrome-latest.json",
+      pageTitle: "Google Chrome Android 官方原版镜像下载",
+      brandTitle: "Google Chrome 镜像",
+      brandSubtitle: "Google Play 官方原包 · 每周自动同步",
+      playUrl: "https://play.google.com/store/apps/details?id=com.android.chrome",
+      apkNoteHtml:
+        '单文件 APK 由 Google Play 官方原包自动合并并固定重签，可直接在国内安卓手机安装使用；如需保留 Google 官方原签名，请展开下方原签名 <code>.apks</code> 分包。',
+      bundleSummarySuffix: "完整保留官方原签名",
+      bundleDescHtml:
+        "完整保留 Google Play 原始签名与分包结构，适合追求 Google 官方原签名的用户（需借助 SAI 等分包安装器安装；若系统缺少共享库，请先安装上方官方原签名 TrichromeLibrary）。",
+      defaultBundleFilename: "Chrome.apks",
+    },
+  };
+
+  let currentAppId = "notion";
   let currentLatest = null;
   let currentHistoryCount = 0;
+  const manifestCache = {};
 
   function trackEvent(name, data) {
     if (!name || typeof window === "undefined") return;
@@ -23,7 +62,40 @@
 
   function getDownloadEventName(format) {
     const normalized = String(format || "apk").toLowerCase();
+    if (normalized === "trichrome_apk") return "download_trichrome";
     return normalized === "apks" ? "download_apks" : "download_apk";
+  }
+
+  function detectInitialApp() {
+    try {
+      const params = new URLSearchParams(window.location.search || "");
+      const q = (params.get("app") || "").trim().toLowerCase();
+      if (q === "chrome" || q === "google-chrome") return "chrome";
+      if (q === "notion") return "notion";
+    } catch (_) {
+      // ignore
+    }
+    const hash = (window.location.hash || "").replace(/^#/, "").trim().toLowerCase();
+    if (hash === "chrome" || hash === "google-chrome") return "chrome";
+    return "notion";
+  }
+
+  function syncUrlForApp(appId) {
+    if (!window.history || typeof window.history.replaceState !== "function") return;
+    try {
+      const url = new URL(window.location.href);
+      if (appId === "chrome") {
+        url.searchParams.set("app", "chrome");
+      } else {
+        url.searchParams.delete("app");
+      }
+      if (url.hash === "#chrome" || url.hash === "#notion") {
+        url.hash = "";
+      }
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+    } catch (_) {
+      // ignore
+    }
   }
 
   function formatBytes(bytes) {
@@ -100,6 +172,7 @@
           btn.textContent = "复制失败";
         }
         trackEvent("copy_sha256", {
+          app: currentAppId,
           target: String(targetId || "").replace(/-/g, "_"),
           version: (currentLatest && currentLatest.version) || "",
           success,
@@ -118,10 +191,27 @@
         if (!currentLatest || !currentLatest.downloadUrl) return;
         const fmt = String(currentLatest.format || "apk").toLowerCase();
         trackEvent(getDownloadEventName(fmt), {
+          app: currentAppId,
           version: currentLatest.version || "",
           format: fmt,
           section: "latest",
           filename: currentLatest.filename || "",
+          is_inapp_browser: isInAppBrowser(),
+        });
+      });
+    }
+
+    const trichromeBtn = $("trichrome-download-btn");
+    if (trichromeBtn) {
+      trichromeBtn.addEventListener("click", () => {
+        const sl = currentLatest && currentLatest.sharedLibrary;
+        if (!sl || !sl.downloadUrl) return;
+        trackEvent("download_trichrome", {
+          app: currentAppId,
+          version: (currentLatest && currentLatest.version) || "",
+          format: "trichrome_apk",
+          section: "latest",
+          filename: sl.filename || "",
           is_inapp_browser: isInAppBrowser(),
         });
       });
@@ -134,6 +224,7 @@
         if (!bundle || !bundle.downloadUrl) return;
         const fmt = String(bundle.format || "apks").toLowerCase();
         trackEvent(getDownloadEventName(fmt), {
+          app: currentAppId,
           version: (currentLatest && currentLatest.version) || "",
           format: fmt,
           section: "latest",
@@ -150,6 +241,7 @@
       bundleDetails.addEventListener("toggle", () => {
         if (!bundleDetails.open) return;
         trackEvent("expand_section", {
+          app: currentAppId,
           section: "original_bundle",
           version: (currentLatest && currentLatest.version) || "",
         });
@@ -161,6 +253,7 @@
       historyDetails.addEventListener("toggle", () => {
         if (!historyDetails.open) return;
         trackEvent("expand_section", {
+          app: currentAppId,
           section: "history",
           count: currentHistoryCount,
         });
@@ -174,6 +267,7 @@
         const target = link.getAttribute("data-track-link") || "";
         const position = link.getAttribute("data-track-position") || "";
         const payload = {
+          app: currentAppId,
           target,
           position,
           url: link.href || link.getAttribute("href") || "",
@@ -199,6 +293,104 @@
       el.dataset.rawValue = "";
       if (btn) btn.disabled = true;
     }
+  }
+
+  function applyAppChromeUI(appId) {
+    const cfg = APPS[appId] || APPS.notion;
+
+    document.title = cfg.pageTitle;
+    $("brand-title").textContent = cfg.brandTitle;
+    $("brand-subtitle").textContent = cfg.brandSubtitle;
+    $("brand-icon-notion").classList.toggle("hidden", appId !== "notion");
+    $("brand-icon-chrome").classList.toggle("hidden", appId !== "chrome");
+
+    document.querySelectorAll(".app-tab").forEach((tab) => {
+      const active = tab.getAttribute("data-app") === appId;
+      tab.classList.toggle("is-active", active);
+      tab.setAttribute("aria-selected", active ? "true" : "false");
+    });
+
+    $("apk-note").innerHTML = cfg.apkNoteHtml;
+    $("bundle-desc").innerHTML = cfg.bundleDescHtml;
+
+    const manifestLink = $("footer-manifest-link");
+    if (manifestLink) {
+      manifestLink.href = cfg.manifestPath;
+      manifestLink.textContent = cfg.manifestLabel;
+    }
+    const playLink = $("footer-play-link");
+    if (playLink) {
+      playLink.href = cfg.playUrl;
+    }
+
+    // Collapse details when switching apps so expand_section tracks cleanly
+    const bundleDetails = $("bundle-details");
+    if (bundleDetails) bundleDetails.open = false;
+    const historyDetails = $("history-details");
+    if (historyDetails) historyDetails.open = false;
+  }
+
+  function renderInstallGuide(hasSharedLibrary) {
+    const titleEl = $("guide-title");
+    const subEl = $("guide-subtitle");
+    const listEl = $("guide-steps");
+    if (!titleEl || !subEl || !listEl) return;
+
+    if (hasSharedLibrary) {
+      titleEl.textContent = "快速安装（Chrome 配套指引）";
+      subEl.textContent = "无需额外安装器";
+      listEl.innerHTML = [
+        '<li><span class="step-num">1</span><div><strong>（按需）先装基础依赖 TrichromeLibrary</strong><p>如果手机未内置 Google 服务或直接安装 Chrome 提示“缺少共享库”，请先下载并安装上方第 1 步的 <code>TrichromeLibrary</code> 官方原签名 APK。</p></div></li>',
+        '<li><span class="step-num">2</span><div><strong>下载并安装 Google Chrome 单文件 APK</strong><p>使用手机系统浏览器点击第 2 步按钮下载 <code>Chrome-*.apk</code>，按系统提示允许“安装未知来源应用”即可完成安装。</p></div></li>',
+        '<li><span class="step-num">3</span><div><strong>后续更新可直接覆盖升级</strong><p>本站使用固定私钥签名 Chrome，后续每周新版按同样顺序覆盖安装即可，不会丢失本地书签与配置。</p></div></li>',
+      ].join("");
+    } else {
+      titleEl.textContent = "快速安装（3 步直装）";
+      subEl.textContent = "无需额外安装器";
+      listEl.innerHTML = [
+        '<li><span class="step-num">1</span><div><strong>系统浏览器下载</strong><p>点击上方主下载按钮，使用手机系统浏览器将 <code>.apk</code> 文件保存至本地。</p></div></li>',
+        '<li><span class="step-num">2</span><div><strong>点击安装包并允许未知应用</strong><p>点击下载完成的文件，若系统提示安全限制，按指引为浏览器开启“允许安装未知来源应用”。</p></div></li>',
+        '<li><span class="step-num">3</span><div><strong>完成安装，后续可直接覆盖升级</strong><p>本站使用固定私钥签名，后续每周新版直接下载覆盖安装即可，无需卸载重装。</p></div></li>',
+      ].join("");
+    }
+  }
+
+  function renderSharedLibrary(latest) {
+    const box = $("trichrome-box");
+    const stepLabel = $("primary-step-label");
+    const hashRow = $("trichrome-sha256-row");
+    const sl = latest && latest.sharedLibrary;
+
+    if (!sl || !sl.downloadUrl) {
+      if (box) box.classList.add("hidden");
+      if (stepLabel) stepLabel.classList.add("hidden");
+      if (hashRow) hashRow.classList.add("hidden");
+      setHashField("trichrome-sha256", "", "—");
+      renderInstallGuide(false);
+      return false;
+    }
+
+    $("trichrome-filename").textContent = sl.filename || "TrichromeLibrary.apk";
+    const metaParts = [formatBytes(sl.sizeBytes)];
+    if (sl.versionCode) {
+      metaParts.push(`versionCode ${sl.versionCode}`);
+    }
+    $("trichrome-meta").textContent = metaParts.join(" · ");
+
+    const dlBtn = $("trichrome-download-btn");
+    dlBtn.href = sl.downloadUrl;
+    if (sl.filename) {
+      dlBtn.setAttribute("download", sl.filename);
+    }
+    $("trichrome-btn-label").textContent = `下载基础依赖（${formatBytes(sl.sizeBytes)}）`;
+
+    setHashField("trichrome-sha256", sl.sha256 || "", "暂无校验值");
+
+    if (box) box.classList.remove("hidden");
+    if (stepLabel) stepLabel.classList.remove("hidden");
+    if (hashRow) hashRow.classList.remove("hidden");
+    renderInstallGuide(true);
+    return true;
   }
 
   function renderSplitsList(splits) {
@@ -237,6 +429,7 @@
   function renderOriginalBundle(latest) {
     const card = $("bundle-card");
     if (!card) return;
+    const cfg = APPS[currentAppId] || APPS.notion;
 
     const bundle = latest && latest.originalBundle;
     if (!bundle || !bundle.downloadUrl) {
@@ -244,9 +437,9 @@
       return;
     }
 
-    $("bundle-filename").textContent = bundle.filename || "Notion.apks";
+    $("bundle-filename").textContent = bundle.filename || cfg.defaultBundleFilename;
     $("bundle-size").textContent = `${bundle.format || "APKS"} · ${formatBytes(bundle.sizeBytes)}`;
-    $("bundle-summary-meta").textContent = `未重签 · ${formatBytes(bundle.sizeBytes)} · 支持 Google 一键登录`;
+    $("bundle-summary-meta").textContent = `未重签 · ${formatBytes(bundle.sizeBytes)} · ${cfg.bundleSummarySuffix}`;
 
     const dlBtn = $("bundle-download-btn");
     dlBtn.href = bundle.downloadUrl;
@@ -310,6 +503,25 @@
       const actions = document.createElement("div");
       actions.className = "history-actions";
 
+      if (item.sharedLibrary && item.sharedLibrary.downloadUrl) {
+        const slLink = document.createElement("a");
+        slLink.className = "history-dl";
+        slLink.href = item.sharedLibrary.downloadUrl;
+        slLink.setAttribute("download", item.sharedLibrary.filename || "");
+        slLink.textContent = "基础依赖 APK";
+        slLink.addEventListener("click", () => {
+          trackEvent("download_trichrome", {
+            app: currentAppId,
+            version: item.version || "",
+            format: "trichrome_apk",
+            section: "history",
+            filename: item.sharedLibrary.filename || "",
+            is_inapp_browser: isInAppBrowser(),
+          });
+        });
+        actions.appendChild(slLink);
+      }
+
       if (item.downloadUrl) {
         const link = document.createElement("a");
         link.className = "history-dl history-dl-primary";
@@ -319,6 +531,7 @@
         link.addEventListener("click", () => {
           const fmt = String(item.format || "apk").toLowerCase();
           trackEvent(getDownloadEventName(fmt), {
+            app: currentAppId,
             version: item.version || "",
             format: fmt,
             section: "history",
@@ -338,6 +551,7 @@
         bundleLink.addEventListener("click", () => {
           const fmt = String(item.originalBundle.format || "apks").toLowerCase();
           trackEvent(getDownloadEventName(fmt), {
+            app: currentAppId,
             version: item.version || "",
             format: fmt,
             section: "history",
@@ -356,18 +570,29 @@
     bodyEl.appendChild(ul);
   }
 
+  function renderLoading() {
+    currentLatest = null;
+    $("loading-state").classList.remove("hidden");
+    $("error-state").classList.add("hidden");
+    $("pending-state").classList.add("hidden");
+    $("ready-state").classList.add("hidden");
+  }
+
   function renderPending(data) {
+    const cfg = APPS[currentAppId] || APPS.notion;
     currentLatest = null;
     $("loading-state").classList.add("hidden");
+    $("error-state").classList.add("hidden");
     $("ready-state").classList.add("hidden");
     $("pending-state").classList.remove("hidden");
 
-    const pkg = data.packageId || "notion.id";
-    const detected = data.detectedVersion ? `已探测到最新版本 v${data.detectedVersion}` : "等待首次同步";
+    const pkg = data.packageId || cfg.packageId;
+    const detected = data.detectedVersion ? `已探测到最新版本 v${data.detectedVersion}` : `等待 ${cfg.name} 首次同步`;
     $("pending-package").textContent = pkg;
     $("pending-version").textContent = detected;
     $("pending-updated").textContent = formatDate(data.updatedAt);
 
+    renderSharedLibrary(null);
     setHashField("file-sha256", "", "首次同步完成后自动生成");
     setHashField("signer-sha256", "", "首次同步完成后自动提取");
     $("original-signer-row").classList.add("hidden");
@@ -377,9 +602,11 @@
   }
 
   function renderReady(data) {
+    const cfg = APPS[currentAppId] || APPS.notion;
     const latest = data.latest;
     currentLatest = latest;
     $("loading-state").classList.add("hidden");
+    $("error-state").classList.add("hidden");
     $("pending-state").classList.add("hidden");
     $("ready-state").classList.remove("hidden");
 
@@ -388,7 +615,7 @@
     $("release-badge").textContent = format === "APK" ? "推荐 · 单文件 APK 直接安装" : `官方原包 · ${format}`;
     $("release-arch").textContent = `${abis} · 含中文`;
     $("release-version").textContent = `v${latest.version}`;
-    $("release-package").textContent = data.packageId || "notion.id";
+    $("release-package").textContent = data.packageId || cfg.packageId;
     $("release-date").textContent = formatDate(latest.syncedAt || data.updatedAt);
     $("release-size").textContent = formatBytes(latest.sizeBytes);
     $("release-filename").textContent = latest.filename || "—";
@@ -401,15 +628,21 @@
       minAndroidEl.classList.add("hidden");
     }
 
+    const hasSharedLib = renderSharedLibrary(latest);
+
     const dlBtn = $("download-btn");
     dlBtn.href = latest.downloadUrl || "#";
     if (latest.filename) {
       dlBtn.setAttribute("download", latest.filename);
     }
-    $("download-btn-label").textContent =
-      format === "APK"
-        ? `下载单文件 APK（${formatBytes(latest.sizeBytes)}）`
-        : `下载 ${format}（${formatBytes(latest.sizeBytes)}）`;
+    if (hasSharedLib) {
+      $("download-btn-label").textContent = `下载 ${cfg.name} APK（${formatBytes(latest.sizeBytes)}）`;
+    } else {
+      $("download-btn-label").textContent =
+        format === "APK"
+          ? `下载单文件 APK（${formatBytes(latest.sizeBytes)}）`
+          : `下载 ${format}（${formatBytes(latest.sizeBytes)}）`;
+    }
 
     const buildRunLink = $("build-run-link");
     if (latest.buildRunUrl) {
@@ -419,6 +652,7 @@
       buildRunLink.classList.add("hidden");
     }
 
+    $("file-sha256-label").textContent = `${cfg.name} 单文件 APK SHA-256`;
     setHashField("file-sha256", latest.sha256 || "", "暂无校验值");
     setHashField("signer-sha256", latest.signerSha256 || "", "未能提取签名指纹");
 
@@ -436,11 +670,81 @@
   }
 
   function renderError(message) {
+    currentLatest = null;
     $("loading-state").classList.add("hidden");
     $("pending-state").classList.add("hidden");
     $("ready-state").classList.add("hidden");
     $("error-state").classList.remove("hidden");
     $("error-message").textContent = message;
+  }
+
+  async function loadApp(appId, options) {
+    const opts = options || {};
+    const nextId = APPS[appId] ? appId : "notion";
+    const prevId = currentAppId;
+    currentAppId = nextId;
+    const cfg = APPS[nextId];
+
+    applyAppChromeUI(nextId);
+    if (opts.updateUrl !== false) {
+      syncUrlForApp(nextId);
+    }
+    if (opts.trackSwitch && prevId !== nextId) {
+      trackEvent("switch_app", {
+        from: prevId,
+        to: nextId,
+        trigger: opts.trigger || "click",
+      });
+    }
+
+    if (manifestCache[nextId]) {
+      const cached = manifestCache[nextId];
+      if (cached && cached.status === "ready" && cached.latest && cached.latest.downloadUrl) {
+        renderReady(cached);
+      } else {
+        renderPending(cached || {});
+      }
+      return;
+    }
+
+    renderLoading();
+    try {
+      const resp = await fetch(cfg.manifestPath, { cache: "no-cache" });
+      if (!resp.ok) {
+        throw new Error(`HTTP ${resp.status}`);
+      }
+      const data = await resp.json();
+      manifestCache[nextId] = data;
+      // Guard against stale response if user switched tab rapidly
+      if (currentAppId !== nextId) return;
+      if (data && data.status === "ready" && data.latest && data.latest.downloadUrl) {
+        renderReady(data);
+      } else {
+        renderPending(data || {});
+      }
+    } catch (err) {
+      if (currentAppId !== nextId) return;
+      renderError(`读取 ${cfg.manifestLabel} 失败：${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  function setupAppSwitcher() {
+    document.querySelectorAll(".app-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        const targetApp = tab.getAttribute("data-app");
+        if (!targetApp || targetApp === currentAppId) return;
+        loadApp(targetApp, { trackSwitch: true, trigger: "click", updateUrl: true });
+      });
+    });
+
+    window.addEventListener("hashchange", () => {
+      const hash = (window.location.hash || "").replace(/^#/, "").trim().toLowerCase();
+      if ((hash === "chrome" || hash === "google-chrome") && currentAppId !== "chrome") {
+        loadApp("chrome", { trackSwitch: true, trigger: "hash", updateUrl: true });
+      } else if (hash === "notion" && currentAppId !== "notion") {
+        loadApp("notion", { trackSwitch: true, trigger: "hash", updateUrl: true });
+      }
+    });
   }
 
   function getInAppBrowserName() {
@@ -481,7 +785,7 @@
       if (banner.dataset.trackedShown === "1") return;
       if (window.umami && typeof window.umami.track === "function") {
         banner.dataset.trackedShown = "1";
-        trackEvent("inapp_banner_shown", { browser: browserName });
+        trackEvent("inapp_banner_shown", { app: currentAppId, browser: browserName });
       }
     };
     emitBannerShown();
@@ -502,7 +806,7 @@
         } catch (_) {
           copyUrlBtn.textContent = "复制失败";
         }
-        trackEvent("inapp_copy_url", { browser: browserName, success });
+        trackEvent("inapp_copy_url", { app: currentAppId, browser: browserName, success });
         setTimeout(() => {
           copyUrlBtn.textContent = original;
         }, 1500);
@@ -596,6 +900,7 @@
           triggerEl: trigger,
         });
         trackEvent("wechat_qr_open", {
+          app: currentAppId,
           account: "程序杂念",
           position: "header",
           trigger: "click",
@@ -613,6 +918,7 @@
           triggerEl: footerTrigger,
         });
         trackEvent("wechat_qr_open", {
+          app: currentAppId,
           account: "程序杂念",
           position: "footer",
           trigger: "click",
@@ -629,6 +935,7 @@
         if (!hasTrackedHoverOpen) {
           hasTrackedHoverOpen = true;
           trackEvent("wechat_qr_open", {
+            app: currentAppId,
             account: "程序杂念",
             position: "header",
             trigger: "hover",
@@ -692,7 +999,7 @@
         } catch (_) {
           copyBtn.textContent = "复制失败";
         }
-        trackEvent("copy_wechat_account", { account: text, success });
+        trackEvent("copy_wechat_account", { app: currentAppId, account: text, success });
         setTimeout(() => {
           copyBtn.textContent = originalLabel;
         }, 1500);
@@ -700,28 +1007,16 @@
     }
   }
 
-  async function init() {
+  function init() {
+    currentAppId = detectInitialApp();
     setupInAppBanner();
     setupWechatPopover();
+    setupAppSwitcher();
     bindCopyButtons();
     bindDownloadTracking();
     bindCollapsibleTracking();
     bindOutboundLinks();
-
-    try {
-      const resp = await fetch("./latest.json", { cache: "no-cache" });
-      if (!resp.ok) {
-        throw new Error(`HTTP ${resp.status}`);
-      }
-      const data = await resp.json();
-      if (data && data.status === "ready" && data.latest && data.latest.downloadUrl) {
-        renderReady(data);
-      } else {
-        renderPending(data || {});
-      }
-    } catch (err) {
-      renderError(`读取 latest.json 失败：${err instanceof Error ? err.message : String(err)}`);
-    }
+    loadApp(currentAppId, { trackSwitch: false, updateUrl: false });
   }
 
   if (document.readyState === "loading") {

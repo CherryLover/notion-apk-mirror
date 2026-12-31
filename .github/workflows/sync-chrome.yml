@@ -1,0 +1,379 @@
+name: Sync Google Chrome Android APK
+
+on:
+  schedule:
+    # 每周一 UTC 02:30（北京时间 10:30，与 Notion 错开 30 分钟）
+    - cron: '30 2 * * 1'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: '跳过版本比对，强制重新同步最新安装包'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-chrome-apk
+  cancel-in-progress: false
+
+env:
+  PACKAGE_ID: com.android.chrome
+  TRICHROME_PACKAGE_ID: com.google.android.trichromelibrary
+  R2_BUCKET: s3-hono
+  R2_PREFIX: chrome-apk/releases
+  R2_MANIFEST_KEY: chrome-apk/latest.json
+  PUBLIC_BASE_URL: https://s3-store.flyooo.uk
+  PAGES_PROJECT: notion-apk-mirror
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Check latest Google Chrome Android version
+        id: check
+        run: |
+          FORCE_FLAG=""
+          if [ "${{ inputs.force }}" = "true" ]; then
+            FORCE_FLAG="--force"
+          fi
+          python3 scripts/check_version.py \
+            --package-id "${PACKAGE_ID}" \
+            --manifest web/chrome-latest.json \
+            ${FORCE_FLAG}
+
+      - name: Skip when already up to date
+        if: steps.check.outputs.needs_update != 'true'
+        run: |
+          echo "Google Chrome Android v${{ steps.check.outputs.latest_version }} is already synced. Nothing to do."
+
+      - name: Download EFF apkeep (Linux x86_64)
+        if: steps.check.outputs.needs_update == 'true'
+        run: |
+          curl -fSL \
+            -o ./apkeep \
+            "https://github.com/EFForg/apkeep/releases/latest/download/apkeep-x86_64-unknown-linux-gnu"
+          chmod +x ./apkeep
+          ./apkeep --version
+
+      - name: Download official Google Chrome APKs from Google Play
+        if: steps.check.outputs.needs_update == 'true'
+        env:
+          GOOGLE_EMAIL: ${{ secrets.GOOGLE_EMAIL }}
+          GOOGLE_AAS_TOKEN: ${{ secrets.GOOGLE_AAS_TOKEN }}
+        run: |
+          if [ -z "${GOOGLE_EMAIL}" ] || [ -z "${GOOGLE_AAS_TOKEN}" ]; then
+            echo "::error::Missing GOOGLE_EMAIL or GOOGLE_AAS_TOKEN GitHub Secret."
+            exit 1
+          fi
+          mkdir -p ./downloads/chrome
+          ./apkeep \
+            -a "${PACKAGE_ID}" \
+            -d google-play \
+            -o "split_apk=true,locale=zh_CN,timezone=Asia/Shanghai" \
+            -e "${GOOGLE_EMAIL}" \
+            -t "${GOOGLE_AAS_TOKEN}" \
+            ./downloads/chrome
+          ls -laR ./downloads/chrome
+
+      - name: Inspect downloaded Chrome AndroidManifest.xml and TrichromeLibrary requirement
+        id: inspect
+        if: steps.check.outputs.needs_update == 'true'
+        run: |
+          FORCE_FLAG=""
+          if [ "${{ inputs.force }}" = "true" ]; then
+            FORCE_FLAG="--force"
+          fi
+          python3 scripts/inspect_apk_manifest.py inspect-chrome \
+            --download-dir ./downloads/chrome \
+            --package-id "${PACKAGE_ID}" \
+            --manifest web/chrome-latest.json \
+            --out ./release-out/chrome-inspect.json \
+            ${FORCE_FLAG}
+
+      - name: Skip when actual Google Play APK version matches manifest
+        if: steps.check.outputs.needs_update == 'true' && steps.inspect.outputs.already_synced == 'true'
+        run: |
+          echo "Actual Google Play Chrome APK v${{ steps.inspect.outputs.version_name }} is already synced. Nothing to do."
+
+      - name: Download official TrichromeLibrary APK if required
+        if: steps.check.outputs.needs_update == 'true' && steps.inspect.outputs.already_synced != 'true' && steps.inspect.outputs.requires_trichrome == 'true'
+        env:
+          GOOGLE_EMAIL: ${{ secrets.GOOGLE_EMAIL }}
+          GOOGLE_AAS_TOKEN: ${{ secrets.GOOGLE_AAS_TOKEN }}
+          TRICHROME_VERSION: ${{ steps.inspect.outputs.trichrome_version }}
+        run: |
+          set -euo pipefail
+          mkdir -p ./downloads/trichrome
+          echo "Chrome requires ${TRICHROME_PACKAGE_ID} versionCode=${TRICHROME_VERSION}"
+          if [ -n "${TRICHROME_VERSION}" ]; then
+            echo "Attempting exact-version download: ${TRICHROME_PACKAGE_ID}@${TRICHROME_VERSION}"
+            if ! ./apkeep \
+              -a "${TRICHROME_PACKAGE_ID}@${TRICHROME_VERSION}" \
+              -d google-play \
+              -o "split_apk=true,locale=zh_CN,timezone=Asia/Shanghai" \
+              -e "${GOOGLE_EMAIL}" \
+              -t "${GOOGLE_AAS_TOKEN}" \
+              ./downloads/trichrome; then
+              echo "Exact-version download failed, falling back to latest ${TRICHROME_PACKAGE_ID}..."
+              rm -rf ./downloads/trichrome/*
+            fi
+          fi
+          if [ -z "$(find ./downloads/trichrome -type f -name '*.apk' -print -quit)" ]; then
+            ./apkeep \
+              -a "${TRICHROME_PACKAGE_ID}" \
+              -d google-play \
+              -o "split_apk=true,locale=zh_CN,timezone=Asia/Shanghai" \
+              -e "${GOOGLE_EMAIL}" \
+              -t "${GOOGLE_AAS_TOKEN}" \
+              ./downloads/trichrome
+          fi
+          ls -laR ./downloads/trichrome
+
+      - name: Validate and prepare untouched official TrichromeLibrary APK
+        id: trichrome
+        if: steps.check.outputs.needs_update == 'true' && steps.inspect.outputs.already_synced != 'true' && steps.inspect.outputs.requires_trichrome == 'true'
+        run: |
+          python3 scripts/inspect_apk_manifest.py prepare-trichrome \
+            --download-dir ./downloads/trichrome \
+            --output-dir ./release-out \
+            --chrome-version "${{ steps.inspect.outputs.version_name }}" \
+            --required-version "${{ steps.inspect.outputs.trichrome_version }}" \
+            --required-cert-digest "${{ steps.inspect.outputs.trichrome_cert_digest }}" \
+            --metadata-out ./release-out/trichrome-metadata.json
+
+      - name: Prepare and validate official original-signed Chrome bundle
+        id: bundle
+        if: steps.check.outputs.needs_update == 'true' && steps.inspect.outputs.already_synced != 'true'
+        run: |
+          EXTRA_FLAGS=""
+          if [ "${{ steps.inspect.outputs.requires_trichrome }}" = "true" ]; then
+            EXTRA_FLAGS="--allow-no-abi-split"
+          fi
+          python3 scripts/prepare_release.py \
+            --download-dir ./downloads/chrome \
+            --output-dir ./release-out \
+            --version "${{ steps.inspect.outputs.version_name }}" \
+            --app-prefix Chrome \
+            --package-id "${PACKAGE_ID}" \
+            ${EXTRA_FLAGS} \
+            --metadata-out ./release-out/bundle-metadata.json
+
+      - name: Set up Java 17 for APKEditor and apksigner
+        if: steps.check.outputs.needs_update == 'true' && steps.inspect.outputs.already_synced != 'true' && steps.bundle.outputs.format != 'APK'
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Download REAndroid APKEditor (latest release)
+        if: steps.check.outputs.needs_update == 'true' && steps.inspect.outputs.already_synced != 'true' && steps.bundle.outputs.format != 'APK'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APKEDITOR_URL=$(curl -fsSL \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            "https://api.github.com/repos/REAndroid/APKEditor/releases/latest" \
+            | jq -r '.assets[] | select(.name | startswith("APKEditor-") and endswith(".jar")) | .browser_download_url' \
+            | head -n 1)
+          if [ -z "${APKEDITOR_URL}" ]; then
+            echo "::error::No APKEditor-*.jar asset found in latest release."
+            exit 1
+          fi
+          echo "Downloading APKEditor from ${APKEDITOR_URL}"
+          curl -fSL -o ./APKEditor.jar "${APKEDITOR_URL}"
+
+      - name: Merge Chrome splits into single APK, zipalign, and sign with fixed PKCS12 key
+        if: steps.check.outputs.needs_update == 'true' && steps.inspect.outputs.already_synced != 'true' && steps.bundle.outputs.format != 'APK'
+        env:
+          VERSION: ${{ steps.inspect.outputs.version_name }}
+          BUNDLE_FILEPATH: ${{ steps.bundle.outputs.filepath }}
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          trap 'rm -f ./signing.p12 ./release-out/merged-unsigned.apk ./release-out/merged-aligned.apk' EXIT
+
+          if [ -z "${SIGNING_KEYSTORE_BASE64}" ] || [ -z "${SIGNING_KEY_ALIAS}" ] || [ -z "${SIGNING_STORE_PASSWORD}" ] || [ -z "${SIGNING_KEY_PASSWORD}" ]; then
+            echo "::error::Missing one or more SIGNING_* GitHub Secrets."
+            exit 1
+          fi
+
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -d "${SDK_ROOT}/build-tools" ]; then
+            echo "::error::Android SDK build-tools not found under ${SDK_ROOT}."
+            exit 1
+          fi
+          BUILD_TOOLS_VER="$(ls "${SDK_ROOT}/build-tools" | sort -V | tail -n 1)"
+          BUILD_TOOLS_DIR="${SDK_ROOT}/build-tools/${BUILD_TOOLS_VER}"
+          ZIPALIGN="${BUILD_TOOLS_DIR}/zipalign"
+          APKSIGNER="${BUILD_TOOLS_DIR}/apksigner"
+          echo "Using Android build-tools: ${BUILD_TOOLS_DIR}"
+
+          echo "Merging Chrome split APKs with APKEditor..."
+          java -jar ./APKEditor.jar m \
+            -i "${BUNDLE_FILEPATH}" \
+            -o ./release-out/merged-unsigned.apk
+
+          if "${ZIPALIGN}" --help 2>&1 | grep -qE '(^|[[:space:]])-P([[:space:]]|$)'; then
+            echo "Running zipalign with 16KB page alignment (-P 16 -f 4)..."
+            "${ZIPALIGN}" -P 16 -f 4 ./release-out/merged-unsigned.apk ./release-out/merged-aligned.apk
+          else
+            echo "Running zipalign with 4KB page alignment (-p -f 4)..."
+            "${ZIPALIGN}" -p -f 4 ./release-out/merged-unsigned.apk ./release-out/merged-aligned.apk
+          fi
+
+          printf '%s' "${SIGNING_KEYSTORE_BASE64}" | base64 --decode > ./signing.p12
+          chmod 600 ./signing.p12
+
+          OUT_APK="release-out/Chrome-${VERSION}.apk"
+          "${APKSIGNER}" sign \
+            --ks ./signing.p12 \
+            --ks-type PKCS12 \
+            --ks-key-alias "${SIGNING_KEY_ALIAS}" \
+            --ks-pass env:SIGNING_STORE_PASSWORD \
+            --key-pass env:SIGNING_KEY_PASSWORD \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "${OUT_APK}" \
+            ./release-out/merged-aligned.apk
+
+          "${APKSIGNER}" verify --print-certs "${OUT_APK}"
+
+      - name: Verify Chrome APK integrity and generate combined metadata
+        id: verify
+        if: steps.check.outputs.needs_update == 'true' && steps.inspect.outputs.already_synced != 'true'
+        run: |
+          EXTRA_FLAGS=""
+          if [ "${{ steps.inspect.outputs.requires_trichrome }}" = "true" ]; then
+            EXTRA_FLAGS="--allow-no-native-libs --shared-library-metadata ./release-out/trichrome-metadata.json"
+          fi
+          python3 scripts/verify_merged_apk.py \
+            --apk "release-out/Chrome-${{ steps.inspect.outputs.version_name }}.apk" \
+            --bundle-metadata ./release-out/bundle-metadata.json \
+            --version-code "${{ steps.inspect.outputs.version_code }}" \
+            ${EXTRA_FLAGS} \
+            --out ./release-out/metadata.json
+
+      - name: Update local Chrome manifest (keep latest 3 versions)
+        if: steps.check.outputs.needs_update == 'true' && steps.inspect.outputs.already_synced != 'true'
+        run: |
+          python3 scripts/update_manifest.py \
+            --manifest web/chrome-latest.json \
+            --metadata ./release-out/metadata.json \
+            --package-id "${PACKAGE_ID}" \
+            --app-name "Google Chrome" \
+            --public-base-url "${PUBLIC_BASE_URL}" \
+            --r2-prefix "${R2_PREFIX}" \
+            --min-android "${{ steps.inspect.outputs.min_android }}" \
+            --build-run-url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+            --keep 3 \
+            --pruned-keys-out ./release-out/pruned_keys.txt
+
+      - name: Set up Node.js for Wrangler
+        if: steps.check.outputs.needs_update == 'true' && steps.inspect.outputs.already_synced != 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Upload Chrome APK, original bundle, TrichromeLibrary, and manifest to Cloudflare R2
+        if: steps.check.outputs.needs_update == 'true' && steps.inspect.outputs.already_synced != 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          VERSION: ${{ steps.inspect.outputs.version_name }}
+          APK_FILENAME: ${{ steps.verify.outputs.apk_filename }}
+          APK_FILEPATH: ${{ steps.verify.outputs.apk_filepath }}
+          BUNDLE_FILENAME: ${{ steps.verify.outputs.bundle_filename }}
+          BUNDLE_FILEPATH: ${{ steps.verify.outputs.bundle_filepath }}
+          TRICHROME_FILENAME: ${{ steps.trichrome.outputs.trichrome_filename }}
+          TRICHROME_FILEPATH: ${{ steps.trichrome.outputs.trichrome_filepath }}
+        run: |
+          if [ -z "${CLOUDFLARE_API_TOKEN}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID}" ]; then
+            echo "::error::Missing CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID GitHub Secret."
+            exit 1
+          fi
+
+          npx --yes wrangler@4 r2 object put "${R2_BUCKET}/${R2_PREFIX}/${VERSION}/${APK_FILENAME}" \
+            --file "${APK_FILEPATH}" \
+            --content-type "application/vnd.android.package-archive" \
+            --cache-control "public, max-age=31536000, immutable" \
+            --remote
+
+          if [ -n "${BUNDLE_FILENAME}" ] && [ -f "${BUNDLE_FILEPATH}" ]; then
+            npx --yes wrangler@4 r2 object put "${R2_BUCKET}/${R2_PREFIX}/${VERSION}/${BUNDLE_FILENAME}" \
+              --file "${BUNDLE_FILEPATH}" \
+              --content-type "application/zip" \
+              --cache-control "public, max-age=31536000, immutable" \
+              --remote
+          fi
+
+          if [ -n "${TRICHROME_FILENAME}" ] && [ -f "${TRICHROME_FILEPATH}" ]; then
+            npx --yes wrangler@4 r2 object put "${R2_BUCKET}/${R2_PREFIX}/${VERSION}/${TRICHROME_FILENAME}" \
+              --file "${TRICHROME_FILEPATH}" \
+              --content-type "application/vnd.android.package-archive" \
+              --cache-control "public, max-age=31536000, immutable" \
+              --remote
+          fi
+
+          npx --yes wrangler@4 r2 object put "${R2_BUCKET}/${R2_MANIFEST_KEY}" \
+            --file "web/chrome-latest.json" \
+            --content-type "application/json; charset=utf-8" \
+            --cache-control "public, max-age=300" \
+            --remote
+
+      - name: Prune older Chrome releases from Cloudflare R2
+        if: steps.check.outputs.needs_update == 'true' && steps.inspect.outputs.already_synced != 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -s ./release-out/pruned_keys.txt ]; then
+            while IFS= read -r key; do
+              [ -z "${key}" ] && continue
+              echo "Deleting pruned R2 object: ${R2_BUCKET}/${key}"
+              npx --yes wrangler@4 r2 object delete "${R2_BUCKET}/${key}" --remote || true
+            done < ./release-out/pruned_keys.txt
+          else
+            echo "No older Chrome releases to prune."
+          fi
+
+      - name: Commit and push updated web/chrome-latest.json
+        if: steps.check.outputs.needs_update == 'true' && steps.inspect.outputs.already_synced != 'true'
+        env:
+          VERSION: ${{ steps.inspect.outputs.version_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web/chrome-latest.json
+          if git diff --cached --quiet; then
+            echo "No changes to web/chrome-latest.json."
+          else
+            git commit -m "chore: sync Google Chrome Android v${VERSION}"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
+
+      - name: Deploy static site to Cloudflare Pages
+        if: steps.check.outputs.needs_update == 'true' && steps.inspect.outputs.already_synced != 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx --yes wrangler@4 pages deploy web \
+            --project-name "${PAGES_PROJECT}" \
+            --branch main

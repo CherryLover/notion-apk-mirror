@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Notion Android 官方原版镜像下载</title>
-  <meta name="description" content="Notion Android（notion.id）Google Play 官方原版安装包国内下载镜像，自动合并单文件 APK 直接安装，同时提供官方原签名 .apks 分包与透明 SHA-256 校验。">
+  <title>Notion / Google Chrome Android 官方原版镜像下载</title>
+  <meta name="description" content="Notion（notion.id）与 Google Chrome（com.android.chrome）Google Play 官方原版安装包国内直连镜像，自动合并单文件 APK 直接安装，同时提供官方原签名 .apks 分包与透明 SHA-256 校验。">
   <meta name="theme-color" content="#fbfbfa" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#141413" media="(prefers-color-scheme: dark)">
   <link rel="canonical" href="https://notionapk.flyooo.uk/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://notionapk.flyooo.uk/">
-  <meta property="og:title" content="Notion Android 官方原版镜像下载">
-  <meta property="og:description" content="Notion Android（notion.id）Google Play 官方原版安装包国内下载镜像，自动合并单文件 APK 直接安装，同时提供官方原签名 .apks 分包与透明 SHA-256 校验。">
+  <meta property="og:title" content="Notion / Google Chrome Android 官方原版镜像下载">
+  <meta property="og:description" content="Notion（notion.id）与 Google Chrome（com.android.chrome）Google Play 官方原版安装包国内直连镜像，自动合并单文件 APK 直接安装，同时提供官方原签名 .apks 分包与透明 SHA-256 校验。">
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <link rel="stylesheet" href="./styles.css">
   <script defer src="https://stats.flyooo.uk/script.js" data-website-id="823dea8b-73cb-4a88-845b-f44d50a1b58b"></script>
@@ -39,15 +39,19 @@
   <div class="page">
     <header class="header">
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <div class="brand-mark" id="brand-mark" aria-hidden="true">
+          <svg id="brand-icon-notion" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M5 4.5h11.5L19 7v12.5H7.5L5 17V4.5Z"/>
             <path d="M9 15.5V9.2l5.5 6.3V9.2"/>
           </svg>
+          <!-- Official Google Chrome SVG path from simple-icons (googlechrome.svg) -->
+          <svg id="brand-icon-chrome" class="hidden" viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+            <path d="M12 0C8.21 0 4.831 1.757 2.632 4.501l3.953 6.848A5.454 5.454 0 0 1 12 6.545h10.691A12 12 0 0 0 12 0zM1.931 5.47A11.943 11.943 0 0 0 0 12c0 6.012 4.42 10.991 10.189 11.864l3.953-6.847a5.45 5.45 0 0 1-6.865-2.29zm13.342 2.166a5.446 5.446 0 0 1 1.45 7.09l.002.001h-.002l-5.344 9.257c.206.01.413.016.621.016 6.627 0 12-5.373 12-12 0-1.54-.29-3.011-.818-4.364zM12 16.364a4.364 4.364 0 1 1 0-8.728 4.364 4.364 0 0 1 0 8.728Z"/>
+          </svg>
         </div>
         <div class="brand-text">
-          <h1>Notion Android 镜像</h1>
-          <p>Google Play 官方原包 · 每周自动同步</p>
+          <h1 id="brand-title">Notion Android 镜像</h1>
+          <p id="brand-subtitle">Google Play 官方原包 · 每周自动同步</p>
         </div>
       </div>
       <div class="header-actions">
@@ -109,6 +113,38 @@
       </div>
     </header>
 
+    <!-- 顶部分段应用切换器：Notion | Google Chrome -->
+    <nav class="app-switcher" role="tablist" aria-label="选择要下载的 Android 应用">
+      <button
+        type="button"
+        class="app-tab is-active"
+        id="tab-notion"
+        role="tab"
+        aria-selected="true"
+        data-app="notion"
+      >
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5 4.5h11.5L19 7v12.5H7.5L5 17V4.5Z"/>
+          <path d="M9 15.5V9.2l5.5 6.3V9.2"/>
+        </svg>
+        <span>Notion</span>
+      </button>
+      <button
+        type="button"
+        class="app-tab"
+        id="tab-chrome"
+        role="tab"
+        aria-selected="false"
+        data-app="chrome"
+      >
+        <!-- Official Google Chrome SVG path from simple-icons (googlechrome.svg) -->
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+          <path d="M12 0C8.21 0 4.831 1.757 2.632 4.501l3.953 6.848A5.454 5.454 0 0 1 12 6.545h10.691A12 12 0 0 0 12 0zM1.931 5.47A11.943 11.943 0 0 0 0 12c0 6.012 4.42 10.991 10.189 11.864l3.953-6.847a5.45 5.45 0 0 1-6.865-2.29zm13.342 2.166a5.446 5.446 0 0 1 1.45 7.09l.002.001h-.002l-5.344 9.257c.206.01.413.016.621.016 6.627 0 12-5.373 12-12 0-1.54-.29-3.011-.818-4.364zM12 16.364a4.364 4.364 0 1 1 0-8.728 4.364 4.364 0 0 1 0 8.728Z"/>
+        </svg>
+        <span>Google Chrome</span>
+      </button>
+    </nav>
+
     <main class="main">
       <!-- 常驻浏览器访问提示 -->
       <div class="browser-notice" id="browser-notice" role="note">
@@ -138,7 +174,7 @@
             <span class="badge badge-pending">等待首次同步</span>
             <span class="mono muted" id="pending-package">notion.id</span>
           </div>
-          <h2 class="version-heading" id="pending-version">已探测到最新版本 v0.6.4499</h2>
+          <h2 class="version-heading" id="pending-version">等待首次同步</h2>
           <p class="pending-desc">
             镜像站与自动同步工作流已就绪，正在等待首次 GitHub Actions 任务从 Google Play 拉取并构建安装包。完成后此页面将自动开放下载与校验信息。
           </p>
@@ -179,6 +215,37 @@
             </div>
           </dl>
 
+          <!-- 可选：TrichromeLibrary 共享库两步安装引导（仅当 Chrome 依赖 TrichromeLibrary 时显示） -->
+          <div class="dep-step-box hidden" id="trichrome-box">
+            <div class="dep-step-head">
+              <span class="dep-step-tag">第 1 步</span>
+              <span class="dep-step-title">安装基础依赖（TrichromeLibrary）</span>
+              <span class="badge badge-subtle">官方原签名</span>
+            </div>
+            <p class="dep-step-desc">
+              如果手机已有 Google 服务且安装 Chrome 直接成功，可跳过第 1 步；若提示缺少共享库，请先安装此基础依赖后再装 Chrome。
+            </p>
+            <div class="dep-step-action">
+              <div class="dep-file-meta">
+                <div class="mono dep-filename" id="trichrome-filename">—</div>
+                <div class="muted small" id="trichrome-meta">—</div>
+              </div>
+              <a class="btn btn-secondary btn-inline" id="trichrome-download-btn" href="#" download>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3v12"/>
+                  <path d="m7 10 5 5 5-5"/>
+                  <path d="M5 20h14"/>
+                </svg>
+                <span id="trichrome-btn-label">下载基础依赖</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="primary-step-label hidden" id="primary-step-label">
+            <span class="dep-step-tag dep-step-tag-primary">第 2 步</span>
+            <span>安装 Google Chrome</span>
+          </div>
+
           <a class="btn btn-primary" id="download-btn" href="#" download>
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 3v12"/>
@@ -194,14 +261,14 @@
         </div>
       </section>
 
-      <!-- 默认 3 步直装指引 -->
+      <!-- 默认直装指引 -->
       <section class="card" id="guide-card">
         <div class="section-head">
-          <h3>快速安装（3 步直装）</h3>
-          <span class="muted small">无需额外安装器</span>
+          <h3 id="guide-title">快速安装（3 步直装）</h3>
+          <span class="muted small" id="guide-subtitle">无需额外安装器</span>
         </div>
 
-        <ol class="steps-list">
+        <ol class="steps-list" id="guide-steps">
           <li>
             <span class="step-num">1</span>
             <div>
@@ -238,10 +305,18 @@
         <div class="hash-group">
           <div class="hash-row">
             <div class="hash-label-row">
-              <span class="hash-label">单文件 APK SHA-256</span>
+              <span class="hash-label" id="file-sha256-label">单文件 APK SHA-256</span>
               <button type="button" class="copy-btn" data-copy-target="file-sha256" disabled>复制</button>
             </div>
             <code class="hash-value mono" id="file-sha256">首次同步完成后自动生成</code>
+          </div>
+
+          <div class="hash-row hidden" id="trichrome-sha256-row">
+            <div class="hash-label-row">
+              <span class="hash-label">TrichromeLibrary 基础依赖 APK SHA-256 <em class="label-hint">（Google 官方原签名，未重签）</em></span>
+              <button type="button" class="copy-btn" data-copy-target="trichrome-sha256" disabled>复制</button>
+            </div>
+            <code class="hash-value mono" id="trichrome-sha256">—</code>
           </div>
 
           <div class="hash-row">
@@ -276,7 +351,7 @@
             </div>
           </summary>
           <div class="collapse-body">
-            <p class="bundle-desc">
+            <p class="bundle-desc" id="bundle-desc">
               完整保留 Google Play 原始签名与分包结构，适合追求官方原签名或需要使用 <strong>Continue with Google</strong> 一键登录的用户（需借助 SAI 等分包安装器安装）。
             </p>
 
@@ -330,17 +405,17 @@
     </main>
 
     <footer class="footer">
-      <p class="disclaimer">
-        免责声明：本站为非官方镜像，仅提供国内网络环境下的下载便利。所有安装包均来源于 Google Play 官方渠道，单文件 APK 由官方分包在公开 GitHub Actions 日志中自动合并并固定重签，同时提供未修改的原签名 .apks 分包。软件版权与商标归 Notion Labs, Inc. 所有。
+      <p class="disclaimer" id="footer-disclaimer">
+        免责声明：本站为非官方镜像，仅提供国内网络环境下的下载便利。所有安装包均来源于 Google Play 官方渠道，单文件 APK 由官方分包在公开 GitHub Actions 日志中自动合并并固定重签，同时提供未修改的原签名 .apks 分包。软件版权与商标分别归 Notion Labs, Inc. 与 Google LLC 所有。
       </p>
       <div class="footer-links">
         <a href="https://github.com/CherryLover/notion-apk-mirror" target="_blank" rel="noopener noreferrer" data-track-link="github_repo" data-track-position="footer">开源仓库</a>
         <span aria-hidden="true">·</span>
         <button type="button" class="footer-link-btn" id="footer-wechat-trigger">公众号 · 程序杂念</button>
         <span aria-hidden="true">·</span>
-        <a href="./latest.json" target="_blank" rel="noopener noreferrer" data-track-link="latest_json" data-track-position="footer">latest.json</a>
+        <a id="footer-manifest-link" href="./latest.json" target="_blank" rel="noopener noreferrer" data-track-link="latest_json" data-track-position="footer">latest.json</a>
         <span aria-hidden="true">·</span>
-        <a href="https://play.google.com/store/apps/details?id=notion.id" target="_blank" rel="noopener noreferrer" data-track-link="google_play" data-track-position="footer">Google Play 原页</a>
+        <a id="footer-play-link" href="https://play.google.com/store/apps/details?id=notion.id" target="_blank" rel="noopener noreferrer" data-track-link="google_play" data-track-position="footer">Google Play 原页</a>
       </div>
     </footer>
   </div>

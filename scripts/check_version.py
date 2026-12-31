@@ -14,6 +14,10 @@ from pathlib import Path
 from typing import Any
 
 PLAY_STORE_URL = "https://play.google.com/store/apps/details?id={package_id}&hl=en&gl=US"
+CHROME_VERSIONHISTORY_URL = (
+    "https://versionhistory.googleapis.com/v1/chrome/platforms/android/"
+    "channels/stable/versions?pageSize=1"
+)
 USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
     "AppleWebKit/537.36 (KHTML, like Gecko) "
@@ -71,6 +75,30 @@ def parse_version_info(html: str) -> dict[str, str]:
     raise RuntimeError("Failed to parse app version from Google Play HTML.")
 
 
+def fetch_chrome_stable_version(timeout: int = 20) -> dict[str, str]:
+    """Fetch latest Chrome Android stable version from Google's official VersionHistory API."""
+    req = urllib.request.Request(
+        CHROME_VERSIONHISTORY_URL,
+        headers={"User-Agent": USER_AGENT},
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        payload = json.loads(resp.read().decode("utf-8"))
+    versions = payload.get("versions")
+    if isinstance(versions, list) and versions and versions[0].get("version"):
+        return {
+            "version": str(versions[0]["version"]).strip(),
+            "min_android": "",
+        }
+    raise RuntimeError("Failed to parse Chrome version from VersionHistory API.")
+
+
+def fetch_latest_version_info(package_id: str, timeout: int = 20) -> dict[str, str]:
+    if package_id == "com.android.chrome":
+        return fetch_chrome_stable_version(timeout=timeout)
+    html = fetch_play_store_html(package_id, timeout=timeout)
+    return parse_version_info(html)
+
+
 def load_current_version(manifest_path: Path) -> str:
     if not manifest_path.exists():
         return ""
@@ -117,9 +145,8 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-        html = fetch_play_store_html(args.package_id)
-        info = parse_version_info(html)
-    except (urllib.error.URLError, TimeoutError, RuntimeError) as exc:
+        info = fetch_latest_version_info(args.package_id)
+    except (urllib.error.URLError, TimeoutError, RuntimeError, json.JSONDecodeError) as exc:
         print(f"Error fetching Google Play version: {exc}", file=sys.stderr)
         return 1
 

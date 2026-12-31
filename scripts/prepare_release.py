@@ -150,16 +150,18 @@ def inspect_apk(apk_path: Path, display_name: str | None = None) -> dict[str, An
     }
 
 
-def pick_base_apk(apk_files: list[Path]) -> Path:
+def pick_base_apk(apk_files: list[Path], package_id: str = "notion.id") -> Path:
     """Choose the primary base APK from a list of split APKs."""
+    base_names = {"base.apk", f"{package_id.lower()}.apk", "notion.id.apk"}
     for candidate in apk_files:
         name = candidate.name.lower()
-        if name == "base.apk" or name == "notion.id.apk":
+        if name in base_names:
             return candidate
     non_config = [
         p
         for p in apk_files
         if not p.name.lower().startswith(("config.", "split_config."))
+        and ".config." not in p.name.lower()
     ]
     if non_config:
         return max(non_config, key=lambda p: p.stat().st_size)
@@ -180,6 +182,7 @@ def validate_split_bundle(
     split_infos: list[dict[str, Any]],
     has_base_apk: bool,
     archive_name: str,
+    require_abi_split: bool = True,
 ) -> list[str]:
     if len(split_infos) < 2:
         raise RuntimeError(
@@ -189,7 +192,7 @@ def validate_split_bundle(
         raise RuntimeError(
             f"Split archive {archive_name} is missing base.apk."
         )
-    if not has_abi_split(split_infos):
+    if require_abi_split and not has_abi_split(split_infos):
         raise RuntimeError(
             f"Split archive {archive_name} does not contain any ABI split "
             f"(no lib/<abi> entries or ABI split APK found): "
@@ -199,7 +202,11 @@ def validate_split_bundle(
     return all_abis
 
 
-def inspect_bundle_archive(archive_path: Path) -> tuple[list[dict[str, Any]], str, list[str]]:
+def inspect_bundle_archive(
+    archive_path: Path,
+    package_id: str = "notion.id",
+    require_abi_split: bool = True,
+) -> tuple[list[dict[str, Any]], str, list[str]]:
     """Inspect an existing .apks or .xapk archive, extract signer fingerprint and split details."""
     with zipfile.ZipFile(archive_path, "r") as zf:
         apk_members = sorted(n for n in zf.namelist() if n.lower().endswith(".apk"))
@@ -213,7 +220,7 @@ def inspect_bundle_archive(archive_path: Path) -> tuple[list[dict[str, Any]], st
                 target.write_bytes(zf.read(member))
                 extracted.append(target)
 
-            base_apk = pick_base_apk(extracted)
+            base_apk = pick_base_apk(extracted, package_id=package_id)
             signer_sha256 = extract_signer_sha256(base_apk)
             split_infos = [
                 {
@@ -223,16 +230,28 @@ def inspect_bundle_archive(archive_path: Path) -> tuple[list[dict[str, Any]], st
                 }
                 for info in (inspect_apk(p) for p in extracted)
             ]
-            has_base = any(
-                p.name.lower() in ("base.apk", "notion.id.apk") for p in extracted
+            base_names = {"base.apk", f"{package_id.lower()}.apk", "notion.id.apk"}
+            has_base = any(p.name.lower() in base_names for p in extracted)
+            all_abis = validate_split_bundle(
+                split_infos,
+                has_base,
+                archive_path.name,
+                require_abi_split=require_abi_split,
             )
-            all_abis = validate_split_bundle(split_infos, has_base, archive_path.name)
             return split_infos, signer_sha256, all_abis
 
 
-def prepare_release(download_dir: Path, output_dir: Path, version: str) -> dict[str, Any]:
+def prepare_release(
+    download_dir: Path,
+    output_dir: Path,
+    version: str,
+    app_prefix: str = "Notion",
+    package_id: str = "notion.id",
+    require_abi_split: bool = True,
+) -> dict[str, Any]:
     output_dir.mkdir(parents=True, exist_ok=True)
     safe_version = re.sub(r"[^0-9A-Za-z._-]", "_", version)
+    safe_prefix = re.sub(r"[^0-9A-Za-z._-]", "_", app_prefix) or "App"
 
     xapk_files = sorted(download_dir.rglob("*.xapk"))
     apks_files = sorted(download_dir.rglob("*.apks"))
@@ -241,10 +260,14 @@ def prepare_release(download_dir: Path, output_dir: Path, version: str) -> dict[
     # Case 1: apkeep produced an .xapk bundle
     if xapk_files:
         src = xapk_files[0]
-        filename = f"Notion-{safe_version}.xapk"
+        filename = f"{safe_prefix}-{safe_version}.xapk"
         dest = output_dir / filename
         shutil.copy2(src, dest)
-        splits, signer_sha256, abis = inspect_bundle_archive(dest)
+        splits, signer_sha256, abis = inspect_bundle_archive(
+            dest,
+            package_id=package_id,
+            require_abi_split=require_abi_split,
+        )
         return {
             "version": version,
             "filename": filename,
@@ -260,10 +283,14 @@ def prepare_release(download_dir: Path, output_dir: Path, version: str) -> dict[
     # Case 2: apkeep produced a pre-packaged .apks bundle
     if apks_files:
         src = apks_files[0]
-        filename = f"Notion-{safe_version}.apks"
+        filename = f"{safe_prefix}-{safe_version}.apks"
         dest = output_dir / filename
         shutil.copy2(src, dest)
-        splits, signer_sha256, abis = inspect_bundle_archive(dest)
+        splits, signer_sha256, abis = inspect_bundle_archive(
+            dest,
+            package_id=package_id,
+            require_abi_split=require_abi_split,
+        )
         return {
             "version": version,
             "filename": filename,
@@ -287,7 +314,7 @@ def prepare_release(download_dir: Path, output_dir: Path, version: str) -> dict[
                 f"(abis={info['abis']}), but no split APKs were downloaded. "
                 "Ensure apkeep is invoked with -o split_apk=true."
             )
-        filename = f"Notion-{safe_version}.apk"
+        filename = f"{safe_prefix}-{safe_version}.apk"
         dest = output_dir / filename
         shutil.copy2(src, dest)
         signer_sha256 = extract_signer_sha256(dest)
@@ -306,9 +333,9 @@ def prepare_release(download_dir: Path, output_dir: Path, version: str) -> dict[
     # Case 4: Multiple split APKs -> package untouched original APKs into .apks archive
     # Normalize the base APK entry name inside .apks to base.apk (APK bytes & signature untouched)
     if len(apk_files) > 1:
-        filename = f"Notion-{safe_version}.apks"
+        filename = f"{safe_prefix}-{safe_version}.apks"
         dest = output_dir / filename
-        base_apk = pick_base_apk(apk_files)
+        base_apk = pick_base_apk(apk_files, package_id=package_id)
         signer_sha256 = extract_signer_sha256(base_apk)
 
         ordered_entries: list[tuple[Path, str]] = [(base_apk, "base.apk")]
@@ -328,7 +355,12 @@ def prepare_release(download_dir: Path, output_dir: Path, version: str) -> dict[
                 }
             )
 
-        abis = validate_split_bundle(split_infos, has_base_apk=True, archive_name=filename)
+        abis = validate_split_bundle(
+            split_infos,
+            has_base_apk=True,
+            archive_name=filename,
+            require_abi_split=require_abi_split,
+        )
 
         with zipfile.ZipFile(dest, "w", compression=zipfile.ZIP_STORED) as zf:
             for apk_path, arcname in ordered_entries:
@@ -356,6 +388,13 @@ def main() -> int:
     parser.add_argument("--download-dir", required=True, help="Directory with apkeep output")
     parser.add_argument("--output-dir", required=True, help="Directory to write release artifact")
     parser.add_argument("--version", required=True, help="App version string")
+    parser.add_argument("--app-prefix", default="Notion", help="Artifact filename prefix")
+    parser.add_argument("--package-id", default="notion.id", help="Android package ID")
+    parser.add_argument(
+        "--allow-no-abi-split",
+        action="store_true",
+        help="Allow split bundles without explicit ABI split (e.g. when native libs live in a static shared library)",
+    )
     parser.add_argument(
         "--metadata-out",
         default="",
@@ -368,6 +407,9 @@ def main() -> int:
             Path(args.download_dir),
             Path(args.output_dir),
             args.version,
+            app_prefix=args.app_prefix,
+            package_id=args.package_id,
+            require_abi_split=not args.allow_no_abi_split,
         )
     except Exception as exc:
         print(f"Error preparing release: {exc}", file=sys.stderr)

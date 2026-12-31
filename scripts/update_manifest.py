@@ -20,6 +20,11 @@ def collect_entry_keys(item: dict[str, Any]) -> list[str]:
         bundle_key = bundle.get("r2Key")
         if isinstance(bundle_key, str) and bundle_key:
             keys.append(bundle_key)
+    shared_lib = item.get("sharedLibrary")
+    if isinstance(shared_lib, dict):
+        sl_key = shared_lib.get("r2Key")
+        if isinstance(sl_key, str) and sl_key:
+            keys.append(sl_key)
     return keys
 
 
@@ -29,6 +34,8 @@ def main() -> int:
     )
     parser.add_argument("--manifest", default="web/latest.json", help="Path to latest.json")
     parser.add_argument("--metadata", required=True, help="Path to release metadata JSON")
+    parser.add_argument("--package-id", default="notion.id", help="Android package ID")
+    parser.add_argument("--app-name", default="Notion", help="Display app name")
     parser.add_argument(
         "--public-base-url",
         default="https://s3-store.flyooo.uk",
@@ -57,8 +64,8 @@ def main() -> int:
     else:
         manifest = {
             "status": "pending",
-            "packageId": "notion.id",
-            "appName": "Notion",
+            "packageId": args.package_id,
+            "appName": args.app_name,
             "source": "Google Play",
             "publicBaseUrl": args.public_base_url,
             "detectedVersion": meta["version"],
@@ -92,6 +99,8 @@ def main() -> int:
         "abis": meta.get("abis", []),
         "splits": meta.get("splits", []),
     }
+    if meta.get("versionCode") is not None:
+        entry["versionCode"] = int(meta["versionCode"])
 
     raw_bundle = meta.get("originalBundle")
     if isinstance(raw_bundle, dict) and raw_bundle.get("filename"):
@@ -111,6 +120,33 @@ def main() -> int:
             "signerSha256": str(raw_bundle.get("signerSha256", "")),
             "r2Key": bundle_r2_key,
             "downloadUrl": bundle_dl_url,
+        }
+
+    raw_shared = meta.get("sharedLibrary")
+    if isinstance(raw_shared, dict) and raw_shared.get("filename"):
+        sl_filename = str(raw_shared["filename"])
+        sl_r2_key = f"{r2_prefix}/{version}/{sl_filename}"
+        sl_sha_tag = str(raw_shared.get("sha256", ""))[:8]
+        sl_dl_url = (
+            f"{base_url}/{sl_r2_key}?v={sl_sha_tag}"
+            if sl_sha_tag
+            else f"{base_url}/{sl_r2_key}"
+        )
+        entry["sharedLibrary"] = {
+            "name": str(raw_shared.get("name", "TrichromeLibrary")),
+            "packageId": str(raw_shared.get("packageId", "com.google.android.trichromelibrary")),
+            "version": str(raw_shared.get("version", version)),
+            "versionCode": int(raw_shared["versionCode"]) if raw_shared.get("versionCode") is not None else None,
+            "requiredVersion": int(raw_shared["requiredVersion"]) if raw_shared.get("requiredVersion") is not None else None,
+            "certDigest": str(raw_shared.get("certDigest", "")),
+            "filename": sl_filename,
+            "format": str(raw_shared.get("format", "APK")),
+            "sizeBytes": int(raw_shared["sizeBytes"]),
+            "sha256": str(raw_shared["sha256"]),
+            "signerSha256": str(raw_shared.get("signerSha256", "")),
+            "abis": raw_shared.get("abis", []),
+            "r2Key": sl_r2_key,
+            "downloadUrl": sl_dl_url,
         }
 
     existing_history: list[dict[str, Any]] = []
@@ -143,8 +179,8 @@ def main() -> int:
                 seen_pruned.add(old_key)
 
     manifest["status"] = "ready"
-    manifest["packageId"] = manifest.get("packageId", "notion.id")
-    manifest["appName"] = manifest.get("appName", "Notion")
+    manifest["packageId"] = args.package_id or manifest.get("packageId", "notion.id")
+    manifest["appName"] = args.app_name or manifest.get("appName", "Notion")
     manifest["source"] = manifest.get("source", "Google Play")
     manifest["publicBaseUrl"] = base_url
     manifest["detectedVersion"] = version
@@ -170,6 +206,7 @@ def main() -> int:
                 "updated_version": version,
                 "r2_key": r2_key,
                 "bundle_r2_key": entry.get("originalBundle", {}).get("r2Key", ""),
+                "shared_library_r2_key": entry.get("sharedLibrary", {}).get("r2Key", ""),
                 "kept_versions": [item["version"] for item in kept_history],
                 "pruned_keys": pruned_keys,
             },
