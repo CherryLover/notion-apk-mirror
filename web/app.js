@@ -3,14 +3,20 @@
 
   const $ = (id) => document.getElementById(id);
 
+  const SITE_ORIGIN = "https://notionapk.flyooo.uk";
+
   const APPS = {
     notion: {
       id: "notion",
       name: "Notion",
       packageId: "notion.id",
-      manifestPath: "./latest.json",
+      path: "/",
+      canonicalUrl: `${SITE_ORIGIN}/`,
+      manifestPath: "/latest.json",
       manifestLabel: "latest.json",
-      pageTitle: "Notion Android 官方原版镜像下载",
+      pageTitle: "Notion Android 官方原版 APK 国内直连镜像下载（无 Google Play）",
+      metaDescription:
+        "Notion Android（notion.id）Google Play 官方原版安装包国内直连镜像，自动合并单文件 APK 无需 Google Play 直接安装，同步提供官方原签名 .apks 分包与 SHA-256 透明校验，每周自动更新。",
       brandTitle: "Notion Android 镜像",
       brandSubtitle: "Google Play 官方原包 · 每周自动同步",
       playUrl: "https://play.google.com/store/apps/details?id=notion.id",
@@ -20,14 +26,37 @@
       bundleDescHtml:
         "完整保留 Google Play 原始签名与分包结构，适合追求官方原签名或需要使用 <strong>Continue with Google</strong> 一键登录的用户（需借助 SAI 等分包安装器安装）。",
       defaultBundleFilename: "Notion.apks",
+      faqHeading: "Notion 安卓下载常见问题",
+      faqs: [
+        {
+          q: "没有 Google Play 商店，国内安卓手机可以直接安装 Notion 吗？",
+          a: "可以。本站每周自动从 Google Play 官方渠道拉取 Notion（包名 <code>notion.id</code>）官方原包，合并为包含中文资源与 <code>arm64-v8a</code> 架构的单文件 APK，国内手机通过系统浏览器下载后直接点击即可安装，无需 Google Play 商店或额外安装器。",
+        },
+        {
+          q: "推荐的单文件 APK 和备选的官方原签名 .apks 有什么区别？",
+          a: "单文件 APK 由 Google Play 官方分包在公开 GitHub Actions 环境中自动合并，并使用本站固定私钥签名，开箱即装且支持后续直接覆盖升级，邮箱、密码和验证码登录完全正常。官方原签名 <code>.apks</code> 未经任何重签修改，适合需要使用「Continue with Google」一键登录或严格要求 Google Play 原始签名的用户（需配合 SAI 安装器安装）。",
+        },
+        {
+          q: "如何验证下载的 Notion APK 安全、未被篡改？",
+          a: "所有安装包均在公开可查的 GitHub Actions 工作流中自动构建，页面安全校验区提供了每次同步的构建日志链接、安装包 SHA-256 校验值，以及本站固定签名证书与 Google Play 官方原包签名证书的 SHA-256 指纹，可在本地用 <code>sha256sum</code> 或 <code>apksigner</code> 逐项核对。",
+        },
+        {
+          q: "后续 Notion 发布新版本时，需要卸载旧版重新安装吗？",
+          a: "不需要。只要之前安装的是本站提供的单文件 APK，由于本站始终使用同一把固定私钥签名，后续每周同步出新版后直接下载覆盖安装即可，本地登录态与缓存数据不会丢失。",
+        },
+      ],
     },
     chrome: {
       id: "chrome",
       name: "Google Chrome",
       packageId: "com.android.chrome",
-      manifestPath: "./chrome-latest.json",
+      path: "/chrome/",
+      canonicalUrl: `${SITE_ORIGIN}/chrome/`,
+      manifestPath: "/chrome-latest.json",
       manifestLabel: "chrome-latest.json",
-      pageTitle: "Google Chrome Android 官方原版镜像下载",
+      pageTitle: "Google Chrome Android 官方原版 APK 国内直连镜像下载（无 Google Play）",
+      metaDescription:
+        "Google Chrome Android（com.android.chrome）Google Play 官方原版安装包国内直连镜像，arm64-v8a 单文件 APK 国内无 Google Play 直接安装，含 TrichromeLibrary 依赖支持与官方原签名 .apks 分包及 SHA-256 透明校验。",
       brandTitle: "Google Chrome 镜像",
       brandSubtitle: "Google Play 官方原包 · 每周自动同步",
       playUrl: "https://play.google.com/store/apps/details?id=com.android.chrome",
@@ -37,6 +66,25 @@
       bundleDescHtml:
         "完整保留 Google Play 原始签名与分包结构，适合追求 Google 官方原签名的用户（需借助 SAI 等分包安装器安装；若系统缺少共享库，请先安装上方官方原签名 TrichromeLibrary）。",
       defaultBundleFilename: "Chrome.apks",
+      faqHeading: "Google Chrome 安卓下载常见问题",
+      faqs: [
+        {
+          q: "国内安卓手机没有 Google Play，如何直接下载安装 Google Chrome 官方原版？",
+          a: "使用手机系统浏览器打开本站 Google Chrome 页面，点击主下载按钮即可高速直连下载 <code>arm64-v8a</code> 单文件 APK，无需 Google Play 商店或第三方应用市场。请避免在微信或 QQ 内置浏览器中直接下载，以免系统拦截 <code>.apk</code> 文件。",
+        },
+        {
+          q: "安装 Google Chrome 时提示“缺少共享库”或 TrichromeLibrary 怎么办？",
+          a: "Google Play 分发的现代版 Chrome 有时依赖 <code>com.google.android.trichromelibrary</code> 共享库。若当前版本需要该依赖，页面会自动展示第 1 步官方原签名 TrichromeLibrary 基础依赖下载按钮，先安装依赖再安装 Chrome 即可；如果当前版本为独立完整包（无需共享库），直接安装单文件 APK 即可。",
+        },
+        {
+          q: "本站的 Google Chrome 单文件 APK 和官方原签名 .apks 如何选择？",
+          a: "大多数国内安卓用户直接下载单文件 APK 即可，开箱即装、支持中文界面且后续可直接覆盖升级。如果希望完整保留 Google LLC 原始数字签名，可展开页面下方的「备选：官方原签名 .apks 分包」，使用开源安装器 SAI（Split APKs Installer）进行安装。",
+        },
+        {
+          q: "如何确认 Google Chrome 安装包来自 Google Play 官方且未被篡改？",
+          a: "每次同步均在公开的 GitHub Actions 环境中通过 EFF <code>apkeep</code> 直接从 Google Play 拉取 <code>com.android.chrome</code> 官方原包，并公开输出文件 SHA-256、固定发布签名指纹、Google 官方原始签名指纹及完整构建日志，全程透明可审计。",
+        },
+      ],
     },
   };
 
@@ -77,22 +125,58 @@
     }
     const hash = (window.location.hash || "").replace(/^#/, "").trim().toLowerCase();
     if (hash === "chrome" || hash === "google-chrome") return "chrome";
+    if (hash === "notion") return "notion";
+
+    const pathname = ((window.location && window.location.pathname) || "/").toLowerCase();
+    if (pathname === "/chrome" || pathname.startsWith("/chrome/")) return "chrome";
+
+    const bodyApp = document.body && document.body.getAttribute("data-page-app");
+    if (bodyApp && APPS[bodyApp]) return bodyApp;
     return "notion";
   }
 
-  function syncUrlForApp(appId) {
-    if (!window.history || typeof window.history.replaceState !== "function") return;
+  function updateHeadMetadata(cfg) {
+    document.title = cfg.pageTitle;
+    const canonicalEl = document.querySelector('link[rel="canonical"]');
+    if (canonicalEl) {
+      canonicalEl.setAttribute("href", cfg.canonicalUrl);
+    }
+    const descEl = document.querySelector('meta[name="description"]');
+    if (descEl) {
+      descEl.setAttribute("content", cfg.metaDescription);
+    }
+    const ogUrl = document.querySelector('meta[property="og:url"]');
+    if (ogUrl) {
+      ogUrl.setAttribute("content", cfg.canonicalUrl);
+    }
+    const ogTitle = document.querySelector('meta[property="og:title"]');
+    if (ogTitle) {
+      ogTitle.setAttribute("content", cfg.pageTitle);
+    }
+    const ogDesc = document.querySelector('meta[property="og:description"]');
+    if (ogDesc) {
+      ogDesc.setAttribute("content", cfg.metaDescription);
+    }
+  }
+
+  function syncUrlForApp(appId, historyMode) {
+    if (!window.history) return;
+    const cfg = APPS[appId] || APPS.notion;
     try {
       const url = new URL(window.location.href);
-      if (appId === "chrome") {
-        url.searchParams.set("app", "chrome");
-      } else {
-        url.searchParams.delete("app");
-      }
+      url.pathname = cfg.path;
+      url.searchParams.delete("app");
       if (url.hash === "#chrome" || url.hash === "#notion") {
         url.hash = "";
       }
-      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+      const nextHref = url.pathname + url.search + url.hash;
+      const curHref = window.location.pathname + window.location.search + window.location.hash;
+      if (nextHref === curHref) return;
+      if (historyMode === "push" && typeof window.history.pushState === "function") {
+        window.history.pushState({ app: appId }, "", nextHref);
+      } else if (typeof window.history.replaceState === "function") {
+        window.history.replaceState({ app: appId }, "", nextHref);
+      }
     } catch (_) {
       // ignore
     }
@@ -295,10 +379,35 @@
     }
   }
 
-  function applyAppChromeUI(appId) {
+  function renderFaq(cfg) {
+    const headingEl = $("faq-heading");
+    const listEl = $("faq-list");
+    if (!listEl || !Array.isArray(cfg.faqs)) return;
+    if (headingEl) {
+      headingEl.textContent = cfg.faqHeading || "常见问题";
+    }
+    listEl.innerHTML = cfg.faqs
+      .map(
+        (item, idx) =>
+          `<details class="faq-item" data-faq-index="${idx}"><summary class="faq-question">${item.q}</summary><p class="faq-answer">${item.a}</p></details>`
+      )
+      .join("");
+    listEl.querySelectorAll(".faq-item").forEach((detailsEl) => {
+      detailsEl.addEventListener("toggle", () => {
+        if (!detailsEl.open) return;
+        trackEvent("expand_section", {
+          app: currentAppId,
+          section: "faq",
+          index: Number(detailsEl.getAttribute("data-faq-index") || 0),
+        });
+      });
+    });
+  }
+
+  function applyAppChromeUI(appId, isInitialHydration) {
     const cfg = APPS[appId] || APPS.notion;
 
-    document.title = cfg.pageTitle;
+    updateHeadMetadata(cfg);
     $("brand-title").textContent = cfg.brandTitle;
     $("brand-subtitle").textContent = cfg.brandSubtitle;
     $("brand-icon-notion").classList.toggle("hidden", appId !== "notion");
@@ -321,6 +430,28 @@
     const playLink = $("footer-play-link");
     if (playLink) {
       playLink.href = cfg.playUrl;
+    }
+
+    const staticApp = document.body && document.body.getAttribute("data-page-app");
+    if (!isInitialHydration || staticApp !== appId) {
+      renderFaq(cfg);
+    } else {
+      // Bind tracking to server-rendered FAQ items without replacing DOM
+      const faqList = $("faq-list");
+      if (faqList) {
+        faqList.querySelectorAll(".faq-item").forEach((detailsEl, idx) => {
+          if (detailsEl.dataset.faqBound === "1") return;
+          detailsEl.dataset.faqBound = "1";
+          detailsEl.addEventListener("toggle", () => {
+            if (!detailsEl.open) return;
+            trackEvent("expand_section", {
+              app: currentAppId,
+              section: "faq",
+              index: idx,
+            });
+          });
+        });
+      }
     }
 
     // Collapse details when switching apps so expand_section tracks cleanly
@@ -685,9 +816,9 @@
     currentAppId = nextId;
     const cfg = APPS[nextId];
 
-    applyAppChromeUI(nextId);
+    applyAppChromeUI(nextId, Boolean(opts.initialHydration));
     if (opts.updateUrl !== false) {
-      syncUrlForApp(nextId);
+      syncUrlForApp(nextId, opts.historyMode || "push");
     }
     if (opts.trackSwitch && prevId !== nextId) {
       trackEvent("switch_app", {
@@ -707,7 +838,16 @@
       return;
     }
 
-    renderLoading();
+    const staticApp = document.body && document.body.getAttribute("data-page-app");
+    const hasStaticHero =
+      opts.initialHydration &&
+      staticApp === nextId &&
+      $("ready-state") &&
+      !$("ready-state").classList.contains("hidden");
+    if (!hasStaticHero) {
+      renderLoading();
+    }
+
     try {
       const resp = await fetch(cfg.manifestPath, { cache: "no-cache" });
       if (!resp.ok) {
@@ -730,19 +870,43 @@
 
   function setupAppSwitcher() {
     document.querySelectorAll(".app-tab").forEach((tab) => {
-      tab.addEventListener("click", () => {
+      tab.addEventListener("click", (event) => {
+        if (
+          event.defaultPrevented ||
+          event.button !== 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey
+        ) {
+          return;
+        }
         const targetApp = tab.getAttribute("data-app");
-        if (!targetApp || targetApp === currentAppId) return;
-        loadApp(targetApp, { trackSwitch: true, trigger: "click", updateUrl: true });
+        if (!targetApp) return;
+        event.preventDefault();
+        if (targetApp === currentAppId) return;
+        loadApp(targetApp, {
+          trackSwitch: true,
+          trigger: "click",
+          updateUrl: true,
+          historyMode: "push",
+        });
       });
+    });
+
+    window.addEventListener("popstate", () => {
+      const targetApp = detectInitialApp();
+      if (targetApp !== currentAppId) {
+        loadApp(targetApp, { trackSwitch: true, trigger: "popstate", updateUrl: false });
+      }
     });
 
     window.addEventListener("hashchange", () => {
       const hash = (window.location.hash || "").replace(/^#/, "").trim().toLowerCase();
       if ((hash === "chrome" || hash === "google-chrome") && currentAppId !== "chrome") {
-        loadApp("chrome", { trackSwitch: true, trigger: "hash", updateUrl: true });
+        loadApp("chrome", { trackSwitch: true, trigger: "hash", updateUrl: true, historyMode: "replace" });
       } else if (hash === "notion" && currentAppId !== "notion") {
-        loadApp("notion", { trackSwitch: true, trigger: "hash", updateUrl: true });
+        loadApp("notion", { trackSwitch: true, trigger: "hash", updateUrl: true, historyMode: "replace" });
       }
     });
   }
@@ -1016,7 +1180,7 @@
     bindDownloadTracking();
     bindCollapsibleTracking();
     bindOutboundLinks();
-    loadApp(currentAppId, { trackSwitch: false, updateUrl: false });
+    loadApp(currentAppId, { trackSwitch: false, updateUrl: false, initialHydration: true });
   }
 
   if (document.readyState === "loading") {

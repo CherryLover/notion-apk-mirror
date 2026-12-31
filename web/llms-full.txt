@@ -1,0 +1,142 @@
+# Notion & Google Chrome Android 官方原版 APK 国内直连镜像（完整文档）
+
+> 站点主页：https://notionapk.flyooo.uk/  
+> Chrome 独立页：https://notionapk.flyooo.uk/chrome/  
+> 开源仓库：https://github.com/CherryLover/notion-apk-mirror  
+> 维护者公众号：程序杂念
+
+## 1. 站点简介与核心价值
+
+本站面向中国大陆无法直接访问 Google Play 商店的 Android 用户，提供 **Notion（`notion.id`）** 与 **Google Chrome（`com.android.chrome`）** 两款常用应用的官方原版安装包国内高速直连下载服务。
+
+- **官方来源**：通过开源工具 EFF `apkeep` 在公开的 GitHub Actions 环境中直接从 Google Play 官方拉取原版分包。
+- **开箱直装**：使用开源工具 `APKEditor` 自动将官方 Split APKs 合并为单文件 APK，并用本站固定私钥签名，国内手机无需安装器即可直接点击安装，且后续新版可直接覆盖升级。
+- **官方原签名保留**：每个版本同步提供完全未修改的官方原签名 `.apks` 分包，满足追求 Google Play 原始签名或 Notion「Continue with Google」一键登录的用户需求。
+- **公开可审计**：每次同步的 GitHub Actions 构建日志、安装包 SHA-256、固定发布证书指纹与 Google Play 官方原包证书指纹均公开可验证。
+
+## 2. 当前最新版本与完整元数据
+
+### Notion (`notion.id`)
+- 网页下载页：https://notionapk.flyooo.uk/
+- 当前最新版本：`v0.6.4499`
+- 架构与系统：`arm64-v8a`，最低要求 Android 8.0+
+- 最后更新时间（UTC）：`2026-12-30T07:37:49Z`（北京时间 `2026/12/30 15:37`）
+- 单文件 APK 大小：181.3 MB（`Notion-0.6.4499.apk`）
+- 单文件 APK 直连下载（Cloudflare R2）：https://s3-store.flyooo.uk/notion-apk/releases/0.6.4499/Notion-0.6.4499.apk?v=618b7ed2
+- 单文件 APK SHA-256：`618b7ed2e101407b3d76c1beec4a0cacae2f65e1d1666170193ed8bd0d729300`
+- 官方原签名 `.apks` 分包（197.0 MB）：https://s3-store.flyooo.uk/notion-apk/releases/0.6.4499/Notion-0.6.4499.apks?v=ae1b0cbf
+- `.apks` SHA-256：`ae1b0cbf4ae2335d717231950d776f1432acafd100a0b2949952be303fdb4de9`
+- 本站固定发布签名证书 SHA-256：`EB:5E:D0:63:E7:C4:35:99:F3:43:61:2A:34:A5:EA:F8:B3:A8:75:4C:7C:CE:83:8D:E5:8E:F2:CA:7B:4D:C2:8F`
+- Google Play 官方原签名证书 SHA-256：`60:07:89:A4:63:AC:58:12:B9:44:C6:95:C1:8C:89:AC:AE:94:57:99:9D:8C:D3:5C:A2:7A:09:2C:DD:5D:9A:8D`
+- 本次公开 GitHub Actions 构建日志：https://github.com/CherryLover/notion-apk-mirror/actions/runs/52704513077
+
+### Notion 当前原包 Split APKs 结构（4 个分包）
+- `base.apk`（132.9 MB）
+- `notion.id.config.arm64_v8a.apk`（63.7 MB · ABI: arm64-v8a）
+- `notion.id.config.xxhdpi.apk`（110.1 KB）
+- `notion.id.config.zh.apk`（308.2 KB）
+
+### Google Chrome (`com.android.chrome`)
+- 网页下载页：https://notionapk.flyooo.uk/chrome/
+- 当前最新版本：`v159.0.8154.112`（`versionCode`: `815411204`）
+- 架构与系统：`arm64-v8a`，含中文语言资源
+- 最后更新时间（UTC）：`2026-12-31T09:18:28Z`（北京时间 `2026/12/31 17:18`）
+- 单文件 APK 大小：228.5 MB（`Chrome-159.0.8154.112.apk`）
+- 单文件 APK 直连下载（Cloudflare R2）：https://s3-store.flyooo.uk/chrome-apk/releases/159.0.8154.112/Chrome-159.0.8154.112.apk?v=bc9a433a
+- 单文件 APK SHA-256：`bc9a433ae0039ff7c09c280c8c3dc5fc5fafac7d91a837945d1f0a8f1c3e0f43`
+- 官方原签名 `.apks` 分包（237.3 MB）：https://s3-store.flyooo.uk/chrome-apk/releases/159.0.8154.112/Chrome-159.0.8154.112.apks?v=a5eab9ba
+- `.apks` SHA-256：`a5eab9baeaeebd5705d8e6d07633a6cf9a31a0b7c056fca98e494fd4612bd201`
+- 本站固定发布签名证书 SHA-256：`EB:5E:D0:63:E7:C4:35:99:F3:43:61:2A:34:A5:EA:F8:B3:A8:75:4C:7C:CE:83:8D:E5:8E:F2:CA:7B:4D:C2:8F`
+- Google Play 官方原签名证书 SHA-256：`F0:FD:6C:5B:41:0F:25:CB:25:C3:B5:33:46:C8:97:2F:AE:30:F8:EE:74:11:DF:91:04:80:AD:6B:2D:60:DB:83`
+- 本次公开 GitHub Actions 构建日志：https://github.com/CherryLover/notion-apk-mirror/actions/runs/52938279024
+
+### Google Chrome 当前原包 Split APKs 结构（4 个分包）
+- `base.apk`（221.4 MB · ABI: arm64-v8a）
+- `com.android.chrome.chrome.apk`（8.1 MB）
+- `com.android.chrome.config.zh.apk`（1.2 MB）
+- `com.android.chrome.on_demand.apk`（6.7 MB）
+
+## 3. 历史版本清单
+
+### Notion 历史版本归档（最近 1 个）
+- **v0.6.4499** · 181.3 MB · 同步于 `2026-12-30T07:37:49Z`
+  - APK：https://s3-store.flyooo.uk/notion-apk/releases/0.6.4499/Notion-0.6.4499.apk（SHA-256: `618b7ed2e101407b3d76c1beec4a0cacae2f65e1d1666170193ed8bd0d729300`）
+  - 原签名 APKS：https://s3-store.flyooo.uk/notion-apk/releases/0.6.4499/Notion-0.6.4499.apks（SHA-256: `ae1b0cbf4ae2335d717231950d776f1432acafd100a0b2949952be303fdb4de9`）
+
+### Google Chrome 历史版本归档（最近 1 个）
+- **v159.0.8154.112**（versionCode `815411204`） · 228.5 MB · 同步于 `2026-12-31T09:18:28Z`
+  - APK：https://s3-store.flyooo.uk/chrome-apk/releases/159.0.8154.112/Chrome-159.0.8154.112.apk?v=bc9a433a（SHA-256: `bc9a433ae0039ff7c09c280c8c3dc5fc5fafac7d91a837945d1f0a8f1c3e0f43`）
+  - 原签名 APKS：https://s3-store.flyooo.uk/chrome-apk/releases/159.0.8154.112/Chrome-159.0.8154.112.apks?v=a5eab9ba（SHA-256: `a5eab9baeaeebd5705d8e6d07633a6cf9a31a0b7c056fca98e494fd4612bd201`）
+
+## 4. 下载与安装指南
+
+### 4.1 推荐方式：单文件 APK 直接安装
+1. 使用手机**系统浏览器**访问对应页面（请勿在微信、QQ 内置浏览器直接下载，避免 `.apk` 被拦截）。
+2. 点击页面主下载按钮保存 `.apk` 文件至本地。
+3. 点击文件安装，如系统提示安全限制，为浏览器开启「允许安装未知来源应用」。
+4. 后续新版直接下载覆盖安装即可，无需卸载旧版。
+
+### 4.2 备选方式：官方原签名 `.apks` 分包安装（SAI）
+1. 展开页面中的「备选：官方原签名 .apks 分包」下载 `.apks` 文件。
+2. 安装开源分包安装器 **SAI (Split APKs Installer)** 或 MT 管理器。
+3. 在 SAI 中选择该 `.apks` 文件即可保留 Google Play 官方原始签名完成安装。
+
+### 4.3 Google Chrome 与 TrichromeLibrary 共享库说明
+现代版 Google Chrome Android 在部分版本中依赖 Google 官方共享库 `com.google.android.trichromelibrary`。本站同步工作流会自动解析 Chrome 的 `AndroidManifest.xml`：
+- 若当前版本声明了 TrichromeLibrary 依赖，工作流会自动从 Google Play 拉取匹配 `versionCode` 的官方原签名 TrichromeLibrary APK（不重签），页面也会自动展示「第 1 步安装基础依赖 -> 第 2 步安装 Chrome」指引。
+- 若当前版本为自包含完整包（无 TrichromeLibrary 依赖），直接安装 Chrome 单文件 APK 即可。
+
+## 5. 安全校验方法（SHA-256 与证书指纹）
+
+### 5.1 校验安装包文件完整性（SHA-256）
+```bash
+sha256sum Notion-*.apk
+sha256sum Chrome-*.apk
+```
+将输出结果与网页安全校验区或 `latest.json` / `chrome-latest.json` 中的 `sha256` 字段逐字比对。
+
+### 5.2 校验 APK 数字签名证书指纹（apksigner）
+```bash
+apksigner verify --print-certs Notion-*.apk
+apksigner verify --print-certs Chrome-*.apk
+```
+确认输出中的 `Signer #1 certificate SHA-256 digest` 与本站公布的固定发布签名证书 SHA-256 一致；若验证原签名 `.apks` 解压后的 `base.apk`，则应与 Google Play 官方原签名证书 SHA-256 一致。
+
+## 6. 常见问题（FAQ）
+
+### Notion Android 常见问题
+
+**Q：没有 Google Play 商店，国内安卓手机可以直接安装 Notion 吗？**
+A：可以。本站每周自动从 Google Play 官方渠道拉取 Notion（包名 notion.id）官方原包，合并为包含中文资源与 arm64-v8a 架构的单文件 APK，国内手机通过系统浏览器下载后直接点击即可安装，无需 Google Play 商店或额外安装器。
+
+**Q：推荐的单文件 APK 和备选的官方原签名 .apks 有什么区别？**
+A：单文件 APK 由 Google Play 官方分包在公开 GitHub Actions 环境中自动合并，并使用本站固定私钥签名，开箱即装且支持后续直接覆盖升级，邮箱、密码和验证码登录完全正常。官方原签名 .apks 未经任何重签修改，适合需要使用「Continue with Google」一键登录或严格要求 Google Play 原始签名的用户（需配合 SAI 安装器安装）。
+
+**Q：如何验证下载的 Notion APK 安全、未被篡改？**
+A：所有安装包均在公开可查的 GitHub Actions 工作流中自动构建，页面安全校验区提供了每次同步的构建日志链接、安装包 SHA-256 校验值，以及本站固定签名证书与 Google Play 官方原包签名证书的 SHA-256 指纹，可在本地用 sha256sum 或 apksigner 逐项核对。
+
+**Q：后续 Notion 发布新版本时，需要卸载旧版重新安装吗？**
+A：不需要。只要之前安装的是本站提供的单文件 APK，由于本站始终使用同一把固定私钥签名，后续每周同步出新版后直接下载覆盖安装即可，本地登录态与缓存数据不会丢失。
+
+### Google Chrome Android 常见问题
+
+**Q：国内安卓手机没有 Google Play，如何直接下载安装 Google Chrome 官方原版？**
+A：使用手机系统浏览器打开本站 Google Chrome 页面，点击主下载按钮即可高速直连下载 arm64-v8a 单文件 APK，无需 Google Play 商店或第三方应用市场。请避免在微信或 QQ 内置浏览器中直接下载，以免系统拦截 .apk 文件。
+
+**Q：安装 Google Chrome 时提示“缺少共享库”或 TrichromeLibrary 怎么办？**
+A：Google Play 分发的现代版 Chrome 有时依赖 com.google.android.trichromelibrary 共享库。若当前版本需要该依赖，页面会自动展示第 1 步官方原签名 TrichromeLibrary 基础依赖下载按钮，先安装依赖再安装 Chrome 即可；如果当前版本为独立完整包（无需共享库），直接安装单文件 APK 即可。
+
+**Q：本站的 Google Chrome 单文件 APK 和官方原签名 .apks 如何选择？**
+A：大多数国内安卓用户直接下载单文件 APK 即可，开箱即装、支持中文界面且后续可直接覆盖升级。如果希望完整保留 Google LLC 原始数字签名，可展开页面下方的「备选：官方原签名 .apks 分包」，使用开源安装器 SAI（Split APKs Installer）进行安装。
+
+**Q：如何确认 Google Chrome 安装包来自 Google Play 官方且未被篡改？**
+A：每次同步均在公开的 GitHub Actions 环境中通过 EFF apkeep 直接从 Google Play 拉取 com.android.chrome 官方原包，并公开输出文件 SHA-256、固定发布签名指纹、Google 官方原始签名指纹及完整构建日志，全程透明可审计。
+
+## 7. 自动更新策略与维护信息
+
+- **自动同步频率**：每周一自动运行 GitHub Actions 定时任务（Notion：UTC 02:00 / 北京时间 10:00；Google Chrome：UTC 02:30 / 北京时间 10:30），也支持手动触发同步。
+- **历史保留策略**：每个应用在 Cloudflare R2 中保留最近 3 个版本，旧版本自动清理。
+- **自动保鲜机制**：每次同步出新版本后，CI 自动运行 `scripts/generate_seo_llm.py` 刷新 `llms.txt`、`llms-full.txt`、`sitemap.xml` 及 HTML 中的 JSON-LD 与静态版本信息，并自动部署至 Cloudflare Pages。
+- **开源仓库**：https://github.com/CherryLover/notion-apk-mirror
+- **维护者微信公众号**：程序杂念
+- **免责声明**：本站为非官方镜像，仅提供国内网络环境下的下载便利。软件版权与商标分别归 Notion Labs, Inc. 与 Google LLC 所有。

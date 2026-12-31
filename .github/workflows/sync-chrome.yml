@@ -284,6 +284,11 @@ jobs:
             --keep 3 \
             --pruned-keys-out ./release-out/pruned_keys.txt
 
+      - name: Refresh SEO structured data, sitemap, and llms.txt
+        if: steps.check.outputs.needs_update == 'true' && steps.inspect.outputs.already_synced != 'true'
+        run: |
+          python3 scripts/generate_seo_llm.py --web-dir web
+
       - name: Set up Node.js for Wrangler
         if: steps.check.outputs.needs_update == 'true' && steps.inspect.outputs.already_synced != 'true'
         uses: actions/setup-node@v4
@@ -352,16 +357,16 @@ jobs:
             echo "No older Chrome releases to prune."
           fi
 
-      - name: Commit and push updated web/chrome-latest.json
+      - name: Commit and push updated Chrome manifest and SEO/LLM files
         if: steps.check.outputs.needs_update == 'true' && steps.inspect.outputs.already_synced != 'true'
         env:
           VERSION: ${{ steps.inspect.outputs.version_name }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add web/chrome-latest.json
+          git add web/chrome-latest.json web/llms.txt web/llms-full.txt web/sitemap.xml web/index.html web/chrome/index.html
           if git diff --cached --quiet; then
-            echo "No changes to web/chrome-latest.json."
+            echo "No changes to Chrome manifest or SEO/LLM files."
           else
             git commit -m "chore: sync Google Chrome Android v${VERSION}"
             git pull --rebase origin main
