@@ -1,11 +1,113 @@
 {
-  "status": "pending",
+  "status": "ready",
   "packageId": "com.android.chrome",
   "appName": "Google Chrome",
   "source": "Google Play",
   "publicBaseUrl": "https://s3-store.flyooo.uk",
-  "detectedVersion": "",
-  "updatedAt": "",
-  "latest": null,
-  "history": []
+  "detectedVersion": "159.0.8154.112",
+  "updatedAt": "2026-12-31T09:18:28Z",
+  "latest": {
+    "version": "159.0.8154.112",
+    "filename": "Chrome-159.0.8154.112.apk",
+    "format": "APK",
+    "sizeBytes": 239636336,
+    "sha256": "bc9a433ae0039ff7c09c280c8c3dc5fc5fafac7d91a837945d1f0a8f1c3e0f43",
+    "signerSha256": "EB:5E:D0:63:E7:C4:35:99:F3:43:61:2A:34:A5:EA:F8:B3:A8:75:4C:7C:CE:83:8D:E5:8E:F2:CA:7B:4D:C2:8F",
+    "originalSignerSha256": "F0:FD:6C:5B:41:0F:25:CB:25:C3:B5:33:46:C8:97:2F:AE:30:F8:EE:74:11:DF:91:04:80:AD:6B:2D:60:DB:83",
+    "buildRunUrl": "https://github.com/CherryLover/notion-apk-mirror/actions/runs/52938279024",
+    "r2Key": "chrome-apk/releases/159.0.8154.112/Chrome-159.0.8154.112.apk",
+    "downloadUrl": "https://s3-store.flyooo.uk/chrome-apk/releases/159.0.8154.112/Chrome-159.0.8154.112.apk?v=bc9a433a",
+    "syncedAt": "2026-12-31T09:18:28Z",
+    "minAndroid": "",
+    "abis": [
+      "arm64-v8a"
+    ],
+    "splits": [
+      {
+        "name": "base.apk",
+        "sizeBytes": 232135079,
+        "abis": [
+          "arm64-v8a"
+        ]
+      },
+      {
+        "name": "com.android.chrome.chrome.apk",
+        "sizeBytes": 8462543,
+        "abis": []
+      },
+      {
+        "name": "com.android.chrome.config.zh.apk",
+        "sizeBytes": 1246408,
+        "abis": []
+      },
+      {
+        "name": "com.android.chrome.on_demand.apk",
+        "sizeBytes": 6988263,
+        "abis": []
+      }
+    ],
+    "versionCode": 815411204,
+    "originalBundle": {
+      "filename": "Chrome-159.0.8154.112.apks",
+      "format": "APKS",
+      "sizeBytes": 248832821,
+      "sha256": "a5eab9baeaeebd5705d8e6d07633a6cf9a31a0b7c056fca98e494fd4612bd201",
+      "signerSha256": "F0:FD:6C:5B:41:0F:25:CB:25:C3:B5:33:46:C8:97:2F:AE:30:F8:EE:74:11:DF:91:04:80:AD:6B:2D:60:DB:83",
+      "r2Key": "chrome-apk/releases/159.0.8154.112/Chrome-159.0.8154.112.apks",
+      "downloadUrl": "https://s3-store.flyooo.uk/chrome-apk/releases/159.0.8154.112/Chrome-159.0.8154.112.apks?v=a5eab9ba"
+    }
+  },
+  "history": [
+    {
+      "version": "159.0.8154.112",
+      "filename": "Chrome-159.0.8154.112.apk",
+      "format": "APK",
+      "sizeBytes": 239636336,
+      "sha256": "bc9a433ae0039ff7c09c280c8c3dc5fc5fafac7d91a837945d1f0a8f1c3e0f43",
+      "signerSha256": "EB:5E:D0:63:E7:C4:35:99:F3:43:61:2A:34:A5:EA:F8:B3:A8:75:4C:7C:CE:83:8D:E5:8E:F2:CA:7B:4D:C2:8F",
+      "originalSignerSha256": "F0:FD:6C:5B:41:0F:25:CB:25:C3:B5:33:46:C8:97:2F:AE:30:F8:EE:74:11:DF:91:04:80:AD:6B:2D:60:DB:83",
+      "buildRunUrl": "https://github.com/CherryLover/notion-apk-mirror/actions/runs/52938279024",
+      "r2Key": "chrome-apk/releases/159.0.8154.112/Chrome-159.0.8154.112.apk",
+      "downloadUrl": "https://s3-store.flyooo.uk/chrome-apk/releases/159.0.8154.112/Chrome-159.0.8154.112.apk?v=bc9a433a",
+      "syncedAt": "2026-12-31T09:18:28Z",
+      "minAndroid": "",
+      "abis": [
+        "arm64-v8a"
+      ],
+      "splits": [
+        {
+          "name": "base.apk",
+          "sizeBytes": 232135079,
+          "abis": [
+            "arm64-v8a"
+          ]
+        },
+        {
+          "name": "com.android.chrome.chrome.apk",
+          "sizeBytes": 8462543,
+          "abis": []
+        },
+        {
+          "name": "com.android.chrome.config.zh.apk",
+          "sizeBytes": 1246408,
+          "abis": []
+        },
+        {
+          "name": "com.android.chrome.on_demand.apk",
+          "sizeBytes": 6988263,
+          "abis": []
+        }
+      ],
+      "versionCode": 815411204,
+      "originalBundle": {
+        "filename": "Chrome-159.0.8154.112.apks",
+        "format": "APKS",
+        "sizeBytes": 248832821,
+        "sha256": "a5eab9baeaeebd5705d8e6d07633a6cf9a31a0b7c056fca98e494fd4612bd201",
+        "signerSha256": "F0:FD:6C:5B:41:0F:25:CB:25:C3:B5:33:46:C8:97:2F:AE:30:F8:EE:74:11:DF:91:04:80:AD:6B:2D:60:DB:83",
+        "r2Key": "chrome-apk/releases/159.0.8154.112/Chrome-159.0.8154.112.apks",
+        "downloadUrl": "https://s3-store.flyooo.uk/chrome-apk/releases/159.0.8154.112/Chrome-159.0.8154.112.apks?v=a5eab9ba"
+      }
+    }
+  ]
 }
